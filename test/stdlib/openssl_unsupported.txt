@@ -1,7 +1,7 @@
 OpenSSL.fips_mode=: picoruby-mbedtls has no FIPS provider to switch to
 OpenSSL::Cipher#auth_tag_len=: MbedTLS::Cipher#write_tag and #check_tag handle a 16 byte tag only
 OpenSSL::Cipher#ccm_data_len=: the port offers AES CBC and GCM, not CCM
-OpenSSL::Cipher#iv_len=: the port fixes the IV length per cipher suite (12 for GCM, 16 for CBC)
+OpenSSL::Cipher#iv_len=: GCM accepts only its fixed IV length of 12; the port offers no other length
 OpenSSL::Cipher#key_len=: the port fixes the key length per cipher suite
 OpenSSL::Cipher#padding=: the port sets PKCS7 padding for CBC and none for GCM, with no setter
 OpenSSL::Digest::MD4.digest: MbedTLS::Digest names md5, sha1, sha256, sha384 and sha512 only

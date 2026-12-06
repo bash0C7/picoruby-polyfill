@@ -318,6 +318,12 @@ module OpenSSL
       @impl.iv_len
     end
 
+    def iv_len=(length)
+      raise CipherError, "cipher does not support AEAD" unless @gcm
+      raise CipherError, "the IV length is fixed at #{iv_len} bytes for #{@suite}" unless length == iv_len
+      length
+    end
+
     def block_size
       @gcm ? 1 : 16
     end

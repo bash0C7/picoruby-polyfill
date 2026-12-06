@@ -182,6 +182,34 @@ check_raises("OpenSSL::Cipher#pkcs5_keyivgen with a short salt", OpenSSL::Cipher
 check("OpenSSL::Cipher#random_key", 16) { OpenSSL::Cipher.new("aes-128-cbc").encrypt.random_key.bytesize }
 check("OpenSSL::Cipher#random_iv", 12) { OpenSSL::Cipher.new("aes-256-gcm").encrypt.random_iv.bytesize }
 
+check("OpenSSL::Cipher#iv_len= with the GCM length", 12) { OpenSSL::Cipher.new("aes-256-gcm").encrypt.iv_len = 12 }
+check("OpenSSL::Cipher#iv_len= then random_iv", 12) do
+  c = OpenSSL::Cipher.new("aes-256-gcm")
+  c.encrypt
+  c.iv_len = 12
+  c.random_iv.bytesize
+end
+check_raises("OpenSSL::Cipher#iv_len= with an invalid length", OpenSSL::Cipher::CipherError) { OpenSSL::Cipher.new("aes-256-gcm").encrypt.iv_len = 0 }
+check_raises("OpenSSL::Cipher#iv_len= on CBC", OpenSSL::Cipher::CipherError, "cipher does not support AEAD") { OpenSSL::Cipher.new("aes-256-cbc").encrypt.iv_len = 16 }
+check("OpenSSL::Cipher#iv_len= rack-session style roundtrip", ["secret", 12, 16]) do
+  rkey = "k".b * 32
+  enc = OpenSSL::Cipher.new("aes-256-gcm")
+  enc.encrypt
+  enc.key = rkey
+  enc.iv_len = 12
+  riv = enc.random_iv
+  enc.auth_data = ""
+  rct = enc.update("secret") + enc.final
+  rtag = enc.auth_tag
+  dec = OpenSSL::Cipher.new("aes-256-gcm")
+  dec.decrypt
+  dec.key = rkey
+  dec.iv = riv
+  dec.auth_tag = rtag
+  dec.auth_data = ""
+  [dec.update(rct) + dec.final, riv.bytesize, rtag.bytesize]
+end
+
 check("OpenSSL::Cipher::CipherError", true) { OpenSSL::Cipher::CipherError < OpenSSL::OpenSSLError }
 
 check_finish
