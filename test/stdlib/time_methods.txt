@@ -1,0 +1,9 @@
+Kernel#require
+Time#httpdate
+Time#iso8601
+Time#rfc2822
+Time#xmlschema
+Time.httpdate
+Time.iso8601
+Time.parse
+Time.rfc2822
