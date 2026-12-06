@@ -142,4 +142,16 @@ check("Digest::SHA2#hexdigest 512", SHA512_ABC) { Digest::SHA2.new(512).update("
 check("Digest::SHA2#digest_length", 48) { Digest::SHA2.new(384).digest_length }
 check("Digest::SHA2#inspect", "#<Digest::SHA2:256 #{Digest::SHA256.hexdigest("")}>") { Digest::SHA2.new.inspect }
 
+text = "abcdefghij" * 30
+[0, 1, 55, 56, 57, 63, 64, 65, 111, 112, 113, 119, 120, 127, 128, 129, 191, 192, 255, 256, 300].each do |n|
+  s = text[0, n]
+  puts "length #{n} #{Digest::MD5.hexdigest(s)} #{Digest::SHA384.hexdigest(s)} #{Digest::SHA512.hexdigest(s)}"
+end
+all_bytes = (0..255).to_a.pack("C*")
+puts "all bytes #{Digest::MD5.hexdigest(all_bytes)} #{Digest::SHA384.hexdigest(all_bytes)} #{Digest::SHA512.hexdigest(all_bytes)}"
+puts "multibyte #{Digest::MD5.hexdigest("日本語のテキスト")} #{Digest::SHA384.hexdigest("日本語のテキスト")} #{Digest::SHA512.hexdigest("日本語のテキスト")}"
+check("Digest::SHA384 and SHA512 digest bytes", [48, 64, "ASCII-8BIT", "ASCII-8BIT"]) do
+  [Digest::SHA384.digest("abc").bytesize, Digest::SHA512.digest("abc").bytesize, Digest::SHA384.digest("abc").encoding.name, Digest::SHA512.digest("abc").encoding.name]
+end
+
 check_finish
