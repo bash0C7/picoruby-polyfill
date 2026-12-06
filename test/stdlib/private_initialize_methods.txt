@@ -1,0 +1,8 @@
+IO#initialize
+Random#initialize
+Struct#initialize
+Struct.new
+Random.new
+Data.define
+IO.instance_methods
+Object.constants
