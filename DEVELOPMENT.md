@@ -10,8 +10,8 @@ This repository is the Bundler plugin gem `bundler-picoruby`. The gem ships `plu
 | --- | --- | --- | --- |
 | `plugins.rb`, `lib/bundler/picoruby.rb` | CRuby | Yes | Writes `.bundle/picoruby/setup.rb` and `rbconfig.json` on every `bundle install`. Provides the `bundle picoruby` subcommands |
 | `picoruby/lib` | PicoRuby | Yes | Replacements for CRuby's standard library and C extensions (file names match CRuby's feature names), methods for compatibility with CRuby (`picoruby_compat`), `bundler/setup` and `rackup/handler/picoruby` |
-| `picoruby/build_config/host-bundler.rb` | PicoRuby build | No | Loads PicoRuby's `build_config/host-full.rb` and removes `picoruby-logger` and `picoruby-net-http` |
-| `examples` | CRuby | No | Example apps |
+| `examples/build_config/host-bundler.rb` | PicoRuby build | No | An example build config. Loads PicoRuby's `build_config/host-full.rb` and removes `picoruby-logger` and `picoruby-net-http` |
+| `examples/rails` | CRuby | No | An example Rails app template |
 | `test` | CRuby and PicoRuby | No | Runs the same code on CRuby and PicoRuby and compares the results |
 | `tools` | CRuby | No | Development scripts |
 
@@ -30,6 +30,8 @@ This repository is the Bundler plugin gem `bundler-picoruby`. The gem ships `plu
 ```
 PICORUBY=<binary> rake test
 ```
+
+`<binary>` is a PicoRuby built with `examples/build_config/host-bundler.rb`.
 
 | Task | What it checks |
 | --- | --- |
