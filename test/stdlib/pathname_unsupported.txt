@@ -1,0 +1,8 @@
+Pathname#stat: PicoRuby has no File::Stat and no File.stat to wrap
+Pathname#lstat: PicoRuby has no File::Stat and no File.lstat to wrap
+Pathname#mountpoint?: needs lstat dev and ino, and PicoRuby has no File::Stat
+Pathname#chown: PicoRuby has no File.chown
+Pathname#lchown: PicoRuby has no File.lchown
+Pathname#lchmod: PicoRuby has no File.lchmod
+Pathname#lutime: PicoRuby has no File.lutime
+Pathname#make_link: PicoRuby has no File.link

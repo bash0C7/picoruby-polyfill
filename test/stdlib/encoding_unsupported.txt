@@ -1,0 +1,3 @@
+Encoding#_dump: an Encoding is a name String on PicoRuby, so Marshal dumps it as a String
+Encoding._load: an Encoding is a name String on PicoRuby, so Marshal loads it as a String
+Encoding#inspect: an Encoding is a name String on PicoRuby, so inspect is String#inspect

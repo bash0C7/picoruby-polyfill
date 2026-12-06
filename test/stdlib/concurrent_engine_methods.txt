@@ -1,0 +1,7 @@
+Concurrent::Utility::EngineDetector#on_cruby?
+Concurrent::Utility::EngineDetector#on_jruby?
+Concurrent::Utility::EngineDetector#on_linux?
+Concurrent::Utility::EngineDetector#on_osx?
+Concurrent::Utility::EngineDetector#on_truffleruby?
+Concurrent::Utility::EngineDetector#on_windows?
+Concurrent::Utility::EngineDetector#ruby_version

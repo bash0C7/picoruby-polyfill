@@ -1,0 +1,13 @@
+OpenSSL.fips_mode=: picoruby-mbedtls has no FIPS provider to switch to
+OpenSSL::Cipher#auth_tag_len=: MbedTLS::Cipher#write_tag and #check_tag handle a 16 byte tag only
+OpenSSL::Cipher#ccm_data_len=: the port offers AES CBC and GCM, not CCM
+OpenSSL::Cipher#iv_len=: the port fixes the IV length per cipher suite (12 for GCM, 16 for CBC)
+OpenSSL::Cipher#key_len=: the port fixes the key length per cipher suite
+OpenSSL::Cipher#padding=: the port sets PKCS7 padding for CBC and none for GCM, with no setter
+OpenSSL::Digest::MD4.digest: MbedTLS::Digest names md5, sha1, sha256, sha384 and sha512 only
+OpenSSL::Digest::MD4.hexdigest: MbedTLS::Digest names md5, sha1, sha256, sha384 and sha512 only
+OpenSSL::Digest::RIPEMD160.digest: MbedTLS::Digest names md5, sha1, sha256, sha384 and sha512 only
+OpenSSL::Digest::RIPEMD160.hexdigest: MbedTLS::Digest names md5, sha1, sha256, sha384 and sha512 only
+OpenSSL::Digest::SHA224.digest: MbedTLS::Digest names md5, sha1, sha256, sha384 and sha512 only
+OpenSSL::Digest::SHA224.hexdigest: MbedTLS::Digest names md5, sha1, sha256, sha384 and sha512 only
+OpenSSL::OpenSSLError#detailed_message: mruby's Exception has no detailed_message to extend, and there is no OpenSSL error queue to append
