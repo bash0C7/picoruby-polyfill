@@ -4,18 +4,20 @@
 
 ## 構成
 
-| 部品 | 動く場所 | 役割 |
-| --- | --- | --- |
-| `plugins.rb`、`lib/bundler/picoruby.rb` | CRuby | `bundle install`のたびに`.bundle/picoruby/setup.rb`と`rbconfig.json`を書き出す。`bundle picoruby`のsubcommandを持つ |
-| `picoruby/lib` | PicoRuby | CRubyの標準libraryとC拡張の代わり（file名はCRubyのfeature名と同じ）、CRubyとの互換のmethod（`picoruby_compat`）、`bundler/setup`、`rackup/handler/picoruby`を置く |
-| `picoruby/build_config/host-bundler.rb` | PicoRubyのbuild | PicoRubyの`build_config/host-full.rb`を読み、`picoruby-logger`と`picoruby-net-http`を外す |
-| `templates/rails.rb` | CRuby | `rails new`のapp template |
-| `test` | CRubyとPicoRuby | 同じcodeをCRubyとPicoRubyで走らせ、結果を比べる |
-| `tools` | CRuby | 開発用のscript |
+このrepoは、Bundler pluginのgem `bundler-picoruby`です。gemに入るのは、`bundler-picoruby.gemspec`の`spec.files`に載る`plugins.rb`、`lib/`、`picoruby/lib/`です。
 
-PicoRubyは、`picoruby -r .bundle/picoruby/setup.rb <script>`で`setup.rb`を読みます。`setup.rb`は、`picoruby/lib`とgemのdirを`$LOAD_PATH`に積み、`picoruby_compat`などを`require`します。
+| 部品 | 動く場所 | gemに入るか | 役割 |
+| --- | --- | --- | --- |
+| `plugins.rb`、`lib/bundler/picoruby.rb` | CRuby | 入る | `bundle install`のたびに`.bundle/picoruby/setup.rb`と`rbconfig.json`を書き出す。`bundle picoruby`のsubcommandを持つ |
+| `picoruby/lib` | PicoRuby | 入る | CRubyの標準libraryとC拡張の代わり（file名はCRubyのfeature名と同じ）、CRubyとの互換のmethod（`picoruby_compat`）、`bundler/setup`、`rackup/handler/picoruby`を置く |
+| `picoruby/build_config/host-bundler.rb` | PicoRubyのbuild | 入らない | PicoRubyの`build_config/host-full.rb`を読み、`picoruby-logger`と`picoruby-net-http`を外す |
+| `examples` | CRuby | 入らない | appの例 |
+| `test` | CRubyとPicoRuby | 入らない | 同じcodeをCRubyとPicoRubyで走らせ、結果を比べる |
+| `tools` | CRuby | 入らない | 開発用のscript |
 
-Railsのtemplateは、生成するappの次の3か所を書きます。
+`setup.rb`は、pluginが入ったdirの`picoruby/lib`とgemのdirを`$LOAD_PATH`に積み、`picoruby_compat`などを`require`します。PicoRubyは、`picoruby -r .bundle/picoruby/setup.rb <script>`でこれを読みます。
+
+`examples/rails/template.rb`は、Railsのapp templateです。生成するappの次の3か所を書きます。
 
 - `Gemfile`: pluginの行
 - `config/application.rb`: `config.action_view.erb_implementation = :erubi`
