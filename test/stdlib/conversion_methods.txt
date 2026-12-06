@@ -1,0 +1,6 @@
+Array#to_ary
+Float#to_int
+Hash#merge
+Hash#merge!
+Hash#replace
+Hash#update

@@ -1,0 +1,1 @@
+Psych.safe_dump: the text is YAML.dump of picoruby-yaml, which has no "---" header and indents sequence entries under their key, so it differs from Psych's; the data round-trips

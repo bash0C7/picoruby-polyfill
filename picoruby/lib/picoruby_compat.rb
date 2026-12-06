@@ -1,0 +1,7 @@
+require "picoruby_compat/require_relative"
+require "picoruby_compat/ruby2_keywords"
+require "picoruby_compat/const_source_location"
+require "picoruby_compat/conversion"
+require "picoruby_compat/encoding_names"
+require "picoruby_compat/encoding"
+require "picoruby_compat/yaml"

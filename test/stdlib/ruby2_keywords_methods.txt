@@ -1,0 +1,2 @@
+Module#ruby2_keywords
+Proc#ruby2_keywords

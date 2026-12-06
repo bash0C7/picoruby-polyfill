@@ -1,0 +1,16 @@
+Psych.add_builtin_type
+Psych.add_domain_type
+Psych.add_tag
+Psych.domain_types
+Psych.domain_types=
+Psych.dump_tags
+Psych.dump_tags=
+Psych.load_file
+Psych.load_tags
+Psych.load_tags=
+Psych.remove_type
+Psych.safe_dump
+Psych.safe_load
+Psych.safe_load_file
+Psych.unsafe_load
+Psych.unsafe_load_file
