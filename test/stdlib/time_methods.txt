@@ -1,4 +1,5 @@
 Kernel#require
+Kernel.require
 Time#httpdate
 Time#iso8601
 Time#rfc2822

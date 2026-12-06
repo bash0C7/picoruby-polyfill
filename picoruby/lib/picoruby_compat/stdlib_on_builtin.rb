@@ -1,3 +1,7 @@
+module Kernel
+  module_function :require
+end
+
 module StdlibOnBuiltin
   NAMES = %w[time]
   LOADED = {}

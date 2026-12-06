@@ -14,4 +14,25 @@ check("Time.rfc2822 parses an RFC 2822 date", t.to_i) { Time.rfc2822("Sun, 06 De
 check("Time.iso8601 parses an ISO 8601 date", t.to_i) { Time.iso8601("2026-12-06T11:22:33Z").to_i }
 check("Time.parse parses a date string", t.to_i) { Time.parse("2026-12-06 11:22:33 UTC").to_i }
 
+check("Kernel.require exists as a module function", [true, true]) do
+  [Kernel.respond_to?(:require), Kernel.private_method_defined?(:require)]
+end
+
+module Kernel
+  module_function
+
+  alias_method :time_test_original_require, :require
+  class << self
+    alias_method :time_test_original_require, :require
+  end
+
+  def require(path)
+    time_test_original_require(path)
+  end
+end
+
+check("Kernel.require through a Zeitwerk style wrapper loads a file", [true, true]) do
+  [Kernel.require(File.join(__dir__, "time_fixtures", "wrapped.rb")), $time_fixture_loaded]
+end
+
 check_finish
