@@ -6,7 +6,7 @@ ROOT = File.expand_path("../..", DIR)
 STDLIB = File.join(ROOT, "picoruby/lib")
 PICORUBY = ENV["PICORUBY"] || "/Users/bash/dev/src/github.com/bash0C7/picoruby-rails/bin/picoruby"
 TIMEOUT = (ENV["RUN_TIMEOUT"] || "120").to_i
-NAMES = %w[require_relative ruby2_keywords const_source_location conversion yaml rubygems encoding concurrent_engine nokogiri process_system thread monitor stringio strscan pathname rbconfig digest openssl etc date bigdecimal zlib time]
+NAMES = %w[require_relative ruby2_keywords const_source_location conversion yaml rubygems encoding concurrent_engine nokogiri process_system thread monitor stringio strscan pathname rbconfig digest openssl etc date bigdecimal bigdecimal_math zlib time]
 
 SETUP_DIR = File.join(ROOT, "tmp/stdlib_test")
 
