@@ -1,6 +1,6 @@
 # picoruby-bundler
 
-構成、使い方、testの形はREADME.mdに書いてある。作業を始める前に全文を読む。
+使い方はREADME.md、構成とtestの形はDEVELOPMENT.mdに書いてある。作業を始める前に両方を全文読む。
 
 ## 目的
 
@@ -30,7 +30,7 @@ PicoRubyをCRubyの代わりに使い、pure Rubyのgemを書き換えずに動�
 
 ## test
 
-- 直しには、READMEの「test」の形のtestを足す。
+- 直しには、DEVELOPMENT.mdの「test」の形のtestを足す。
 - 起動時に読むcompatが増えると、heapの余裕が小さいtestが落ちる。compatを足したら全量を回す。
 
 ## commitの前に

@@ -5,7 +5,7 @@ description: picoruby-bundlerで、PicoRubyとCRubyの振る舞いの差を1つ�
 
 # CRubyとの差を1つ埋める
 
-目標は、差を1つ、同じ種類の差ごと、testで守られた形で埋めること。規律はCLAUDE.md、testの形はREADMEの「test」に従う。
+目標は、差を1つ、同じ種類の差ごと、testで守られた形で埋めること。規律はCLAUDE.md、testの形はDEVELOPMENT.mdの「test」に従う。
 
 `<binary>`は、testに使うPicoRubyのbinaryのpath（環境変数`PICORUBY`の値、無ければ`PATH`の`picoruby`）。
 
@@ -36,7 +36,7 @@ CLAUDE.mdの「変える場所」の表で置き場を決める。issueに回す
 
 ## 5. testを足す
 
-READMEの「`test/stdlib`のtest」の形で書き、`NAMES`に足して、そのtestだけを走らせる。
+DEVELOPMENT.mdの「`test/stdlib`のtest」の形で書き、`NAMES`に足して、そのtestだけを走らせる。
 
 ```
 PICORUBY=<binary> ruby test/stdlib/run.rb <name>
