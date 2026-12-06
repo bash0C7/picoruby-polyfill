@@ -64,4 +64,38 @@ check_raises("Hash#merge rejects a to_hash that gives a non Hash", TypeError, ba
 check_raises("Hash#update rejects a to_hash that gives a non Hash", TypeError, bad) { {}.update(ConversionBadConvertible.new) }
 check_raises("Hash#replace rejects a to_hash that gives a non Hash", TypeError, bad) { {}.replace(ConversionBadConvertible.new) }
 
+class ConversionStrLike
+  def initialize(str)
+    @str = str
+  end
+
+  def to_str
+    @str
+  end
+end
+
+class ConversionBadStrLike
+  def to_str
+    1
+  end
+end
+
+check("File.fnmatch takes a to_str pattern", true) { File.fnmatch(ConversionStrLike.new("a*"), "abc") }
+check("File.fnmatch takes a to_str path", true) { File.fnmatch("a*", ConversionStrLike.new("abc")) }
+check("File.fnmatch takes to_str pattern and path", false) { File.fnmatch(ConversionStrLike.new("a*"), ConversionStrLike.new("xbc")) }
+check("File.fnmatch takes flags with a to_str pattern", true) { File.fnmatch(ConversionStrLike.new("A*"), "abc", File::FNM_CASEFOLD) }
+check("File.fnmatch takes flags with a to_str path", false) { File.fnmatch("A*", ConversionStrLike.new("abc"), 0) }
+check("File.fnmatch keeps plain strings", [true, false, true]) { [File.fnmatch("*.rb", "a.rb"), File.fnmatch("*.rb", "a.txt"), File.fnmatch("**/*.rb", "a/b/c.rb", File::FNM_PATHNAME)] }
+check("File.fnmatch? takes a to_str pattern", true) { File.fnmatch?(ConversionStrLike.new("a*"), "abc") }
+check("File.fnmatch? takes a to_str path", true) { File.fnmatch?("a*", ConversionStrLike.new("abc")) }
+check("File.fnmatch? takes flags with a to_str pattern", true) { File.fnmatch?(ConversionStrLike.new("A*"), "abc", File::FNM_CASEFOLD) }
+check("File.fnmatch? keeps plain strings", [true, false]) { [File.fnmatch?("*.rb", "a.rb"), File.fnmatch?("*.rb", "a.txt")] }
+
+check_raises("File.fnmatch rejects an Integer pattern", TypeError, "no implicit conversion of Integer into String") { File.fnmatch(1, "a") }
+check_raises("File.fnmatch rejects a nil path", TypeError, "no implicit conversion of nil into String") { File.fnmatch("a", nil) }
+check_raises("File.fnmatch rejects a Symbol path", TypeError, "no implicit conversion of Symbol into String") { File.fnmatch("a", :a) }
+check_raises("File.fnmatch rejects a to_str that gives a non String", TypeError, "can't convert ConversionBadStrLike to String (ConversionBadStrLike#to_str gives Integer)") { File.fnmatch(ConversionBadStrLike.new, "a") }
+check_raises("File.fnmatch? rejects an Object pattern", TypeError, "no implicit conversion of Object into String") { File.fnmatch?(Object.new, "a") }
+check_raises("File.fnmatch? rejects a true path", TypeError, "no implicit conversion of true into String") { File.fnmatch?("a", true) }
+
 check_finish

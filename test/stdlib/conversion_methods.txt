@@ -1,4 +1,6 @@
 Array#to_ary
+File.fnmatch
+File.fnmatch?
 Float#to_int
 Hash#merge
 Hash#merge!

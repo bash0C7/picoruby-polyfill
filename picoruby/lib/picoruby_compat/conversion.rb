@@ -65,3 +65,38 @@ class Hash
     converted
   end
 end
+
+class File
+  class << self
+    alias __fnmatch_without_to_str fnmatch
+
+    def fnmatch(pattern, path, *flags)
+      __fnmatch_without_to_str(__implicit_string(pattern), __implicit_string(path), *flags)
+    end
+
+    alias fnmatch? fnmatch
+
+    private
+
+    def __implicit_string(obj)
+      return obj if String === obj
+      unless obj.respond_to?(:to_str)
+        name = if obj.nil?
+          "nil"
+        elsif true.equal?(obj)
+          "true"
+        elsif false.equal?(obj)
+          "false"
+        else
+          obj.class
+        end
+        raise TypeError, "no implicit conversion of #{name} into String"
+      end
+      converted = obj.to_str
+      unless String === converted
+        raise TypeError, "can't convert #{obj.class} to String (#{obj.class}#to_str gives #{converted.class})"
+      end
+      converted
+    end
+  end
+end
