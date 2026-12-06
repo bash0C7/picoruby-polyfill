@@ -652,6 +652,11 @@ class Thread
   __start_main
 end
 
+Task.new do
+  Task.get("main").join
+  Thread.list.each { |thread| thread.kill }
+end
+
 Mutex = Thread::Mutex
 ConditionVariable = Thread::ConditionVariable
 Queue = Thread::Queue
