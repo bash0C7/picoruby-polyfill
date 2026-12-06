@@ -1,48 +1,48 @@
 ---
 name: file-gap-issue
-description: picoruby-bundlerで、picoruby-bundlerの中では埋められないPicoRubyとCRubyの差（VMの意味、compiler、mrubyや組み込みgemのC、新しい部品が要るもの）を、issueにするときに使う。「issueにして」「本体待ちとして残す」「skipして記録」などの依頼。本文の形、書く前の確かめ方、unsupported.txtとのつなぎ方。
+description: Use in picoruby-bundler to turn a difference between PicoRuby and CRuby that cannot be closed inside picoruby-bundler (VM semantics, the compiler, C code in mruby or a built-in gem, or one that needs a new component) into an issue. Requests such as "make it an issue", "leave it as waiting on upstream", "skip and record it", or in Japanese 「issueにして」「本体待ちとして残す」「skipして記録」. The shape of the issue body, what to verify before writing, and how to link it from unsupported.txt.
 ---
 
-# 埋められない差をissueにする
+# Turn a difference that cannot be closed into an issue
 
-目標は、あとで拾う人が、このissueだけで再現し、原因の行に辿り着き、直し方を選べること。
+The goal is that whoever picks it up later can reproduce it, reach the line that causes it, and choose a fix from this issue alone.
 
-## 本文の節
+## Sections of the body
 
-次の4つの節だけで書く。
+Write these four sections only.
 
-1. **現象**：CRubyとPicoRubyで結果が違う最小のcodeと、両方の結果の表。どのgemのどこがこの差に当たるか。
-2. **原因**：差を決めるsourceのfileと関数（CLAUDE.mdの「差の調べ方」の場所を、checkoutからのpathで書く）。
-3. **直し方の案**：案ごとに、どこを変えるか、何が足りないか。PicoRubyやmrubyの変更になるならそう書く。
-4. **確かめ方**：上のcodeでPicoRubyが出すべき結果と、SKIPを外して通すtest。
+1. **Symptom**: the minimal code whose result differs between CRuby and PicoRuby, and a table of both results. Which part of which gem hits this difference.
+2. **Cause**: the source file and function that decide the difference (the places in "Tracing a difference" in CLAUDE.md, written as paths from the checkout).
+3. **Possible fixes**: for each option, what to change and what is missing. Say so if it means a change to PicoRuby or mruby.
+4. **How to verify**: the result PicoRuby should give for the code above, and the test to pass with its SKIP removed.
 
-現象の表の例：
+Example of a symptom table:
 
 | | `rescue Matcher` | `rescue *[Matcher]` |
 | --- | --- | --- |
-| CRuby | 当たる | 当たる |
-| PicoRuby | 当たらず、例外が外へ出る | 当たる |
+| CRuby | Matches | Matches |
+| PicoRuby | Does not match; the exception propagates | Matches |
 
-## 書く前に確かめる
+## Verify before writing
 
-- 現象のcodeは、CRubyとPicoRubyの両方で自分で走らせ、表の結果と同じことを確かめる。
-- 原因と案に書く行は、sourceを開いて確かめる。subagentの報告から書く数字は、自分で測り直す。
-- 走らせていない環境の値（他のOSの値など）は、sourceから読んだ値と書き、確かめ方の最初に再現の手順を置く。
-- 他の穴に当たったあとでしか出ない差は、穴に当たる順番を書く。
-- 手元のpathや個人の情報を書かない。
+- Run the symptom code yourself on both CRuby and PicoRuby and confirm the results in the table.
+- Open the source to confirm every line named in the cause and the fixes. Measure again yourself any number taken from a subagent's report.
+- For values from an environment you did not run (such as another OS), say they were read from the source, and put the steps to reproduce first under "How to verify".
+- For a difference that appears only after another gap is passed, state the order in which the gaps are hit.
+- Write no local paths or personal information.
 
-## 立てる
+## File it
 
-本文を`tmp/issues/<topic>.md`に書く。作業を見ていないsubagentに本文だけを渡し、読み手が使わない文、誤読しうる文、食い違いを挙げさせる。採った指摘を入れて頭から書き直し、立てる。
-
-```
-gh issue create --repo bash0C7/picoruby-bundler --title "<差を一文で>" --body-file tmp/issues/<topic>.md
-```
-
-## testとつなぐ
-
-その差で通らないtestは、`test/frameworks/unsupported.txt`か`test/stdlib/<name>_unsupported.txt`に、原因の一文とissue番号を書いて飛ばす。
+Write the body in `tmp/issues/<topic>.md`. Give only the body to a subagent that has not seen the work, and have it list sentences the reader would not use, sentences that could be misread, and inconsistencies. Rewrite the body from the top with the points you accept, then file it.
 
 ```
-<道具か名前>: <原因の一文> (#<issue番号>)
+gh issue create --repo bash0C7/picoruby-bundler --title "<the difference in one sentence>" --body-file tmp/issues/<topic>.md
+```
+
+## Link it from the tests
+
+Skip the tests that fail because of the difference by writing one sentence on the cause and the issue number in `test/frameworks/unsupported.txt` or `test/stdlib/<name>_unsupported.txt`.
+
+```
+<tool or name>: <one sentence on the cause> (#<issue number>)
 ```

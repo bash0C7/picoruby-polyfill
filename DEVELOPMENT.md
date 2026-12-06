@@ -1,69 +1,69 @@
-# picoruby-bundlerの開発
+# Developing picoruby-bundler
 
-差の種類ごとの置き場、差の調べ方、commitの前に通す検査は、CLAUDE.mdに書いてあります。
+Where each kind of difference goes, how to trace a difference, and the checks to run before a commit are in CLAUDE.md.
 
-## 構成
+## Layout
 
-このrepoは、Bundler pluginのgem `bundler-picoruby`です。gemに入るのは、`bundler-picoruby.gemspec`の`spec.files`に載る`plugins.rb`、`lib/`、`picoruby/lib/`です。
+This repository is the Bundler plugin gem `bundler-picoruby`. The gem ships `plugins.rb`, `lib/` and `picoruby/lib/`, as listed in `spec.files` of `bundler-picoruby.gemspec`.
 
-| 部品 | 動く場所 | gemに入るか | 役割 |
+| Part | Runs on | In the gem | Role |
 | --- | --- | --- | --- |
-| `plugins.rb`、`lib/bundler/picoruby.rb` | CRuby | 入る | `bundle install`のたびに`.bundle/picoruby/setup.rb`と`rbconfig.json`を書き出す。`bundle picoruby`のsubcommandを持つ |
-| `picoruby/lib` | PicoRuby | 入る | CRubyの標準libraryとC拡張の代わり（file名はCRubyのfeature名と同じ）、CRubyとの互換のmethod（`picoruby_compat`）、`bundler/setup`、`rackup/handler/picoruby`を置く |
-| `picoruby/build_config/host-bundler.rb` | PicoRubyのbuild | 入らない | PicoRubyの`build_config/host-full.rb`を読み、`picoruby-logger`と`picoruby-net-http`を外す |
-| `examples` | CRuby | 入らない | appの例 |
-| `test` | CRubyとPicoRuby | 入らない | 同じcodeをCRubyとPicoRubyで走らせ、結果を比べる |
-| `tools` | CRuby | 入らない | 開発用のscript |
+| `plugins.rb`, `lib/bundler/picoruby.rb` | CRuby | Yes | Writes `.bundle/picoruby/setup.rb` and `rbconfig.json` on every `bundle install`. Provides the `bundle picoruby` subcommands |
+| `picoruby/lib` | PicoRuby | Yes | Replacements for CRuby's standard library and C extensions (file names match CRuby's feature names), methods for compatibility with CRuby (`picoruby_compat`), `bundler/setup` and `rackup/handler/picoruby` |
+| `picoruby/build_config/host-bundler.rb` | PicoRuby build | No | Loads PicoRuby's `build_config/host-full.rb` and removes `picoruby-logger` and `picoruby-net-http` |
+| `examples` | CRuby | No | Example apps |
+| `test` | CRuby and PicoRuby | No | Runs the same code on CRuby and PicoRuby and compares the results |
+| `tools` | CRuby | No | Development scripts |
 
-`setup.rb`は、pluginが入ったdirの`picoruby/lib`とgemのdirを`$LOAD_PATH`に積み、`picoruby_compat`などを`require`します。PicoRubyは、`picoruby -r .bundle/picoruby/setup.rb <script>`でこれを読みます。
+`setup.rb` puts `picoruby/lib` in the plugin's installed directory and the gem directories on `$LOAD_PATH`, and requires `picoruby_compat` and the others. PicoRuby reads it with `picoruby -r .bundle/picoruby/setup.rb <script>`.
 
-`examples/rails/template.rb`は、Railsのapp templateです。生成するappの次の3か所を書きます。
+`examples/rails/template.rb` is a Rails app template. It writes three places in the generated app:
 
-- `Gemfile`: pluginの行
+- `Gemfile`: the plugin line
 - `config/application.rb`: `config.action_view.erb_implementation = :erubi`
-- `bin/rails`: CRubyで最初の引数が`server`か`s`のとき、`setup.rb`を`-r`で渡して、PicoRubyで`bin/rails`を同じ引数のまま`exec`し直す行
+- `bin/rails`: lines that, when CRuby gets `server` or `s` as the first argument, re-exec `bin/rails` on PicoRuby with the same arguments, passing `setup.rb` with `-r`
 
-`bundle picoruby shims`は、`picoruby/lib`のfileごとに、そのfileが`$LOAD_PATH`で隠すgemか標準libraryのfileを並べます。
+`bundle picoruby shims` lists, for each file in `picoruby/lib`, the gem or standard library files it hides on `$LOAD_PATH`.
 
-## test
+## Tests
 
 ```
 PICORUBY=<binary> rake test
 ```
 
-| task | すること |
+| Task | What it checks |
 | --- | --- |
-| `rake test:stdlib` | `test/stdlib`の各testをCRubyとPicoRubyで走らせ、両方がexit 0で終わり、`NG`の行が無く、標準出力が同じで、`<name>_methods.txt`の名前が全部確かめられていることを見る |
-| `rake test:frameworks` | `test/frameworks`のminitest、test-unit、rspecのsampleをCRubyとPicoRubyで走らせ、test1件ずつの結果、集計の行、exit statusが同じことを見る |
+| `rake test:stdlib` | Runs each test in `test/stdlib` on CRuby and PicoRuby, and checks that both exit 0, print no `NG` line and the same standard output, and that every name in `<name>_methods.txt` is checked |
+| `rake test:frameworks` | Runs the minitest, test-unit and rspec samples in `test/frameworks` on CRuby and PicoRuby, and checks that the result of each test, the summary line and the exit status match |
 
-`test/stdlib`の各testは、環境変数`RUN_TIMEOUT`の秒数（無ければ120）で打ち切ります。一部だけ走らせるときは、名前を並べます。`test/frameworks/run.rb`を直接走らせる前に、`BUNDLE_GEMFILE=test/frameworks/Gemfile bundle install`が要ります。
+Each test in `test/stdlib` is stopped after `RUN_TIMEOUT` seconds (default 120). To run some of them, list their names. Before running `test/frameworks/run.rb` directly, run `BUNDLE_GEMFILE=test/frameworks/Gemfile bundle install`.
 
 ```
 ruby test/stdlib/run.rb <name> [<name>...]
 ruby test/frameworks/run.rb <framework> [<framework>...]
 ```
 
-### `test/stdlib`のtest
+### Tests in `test/stdlib`
 
-1つのtestは、次のfileでできています。`<name>`を`test/stdlib/run.rb`の`NAMES`に足すと、`rake test:stdlib`が走らせます。
+A test consists of the following files. Adding `<name>` to `NAMES` in `test/stdlib/run.rb` makes `rake test:stdlib` run it.
 
-| file | 中身 |
+| File | Contents |
 | --- | --- |
-| `<name>_test.rb` | `require_relative "check"`のあと、`check(label, expected) { ... }`と`check_raises(label, klass, message)`を並べ、`check_finish`で終える。合えば`ok <label>`、違えば`NG <label>: ...`を出す |
-| `<name>_methods.txt` | 確かめるmethodやclassの名前を1行に1つ。CRubyの出力に、labelの最初の語がその名前と同じ`ok`の行が要る |
-| `<name>_unsupported.txt` | `<name>_methods.txt`の名前のうち、PicoRubyで揃えられないものを`<名前>: <理由>`で並べる。ここに載る名前は、`ok`の行が無くてよい |
+| `<name>_test.rb` | After `require_relative "check"`, a series of `check(label, expected) { ... }` and `check_raises(label, klass, message)`, ending with `check_finish`. Prints `ok <label>` on a match and `NG <label>: ...` otherwise |
+| `<name>_methods.txt` | The names of the methods and classes checked, one per line. CRuby's output needs an `ok` line whose label starts with that name as its first word |
+| `<name>_unsupported.txt` | Names from `<name>_methods.txt` that PicoRuby cannot match, as `<name>: <reason>`. These names need no `ok` line |
 
-OSや手元の環境で変わる値は、期待値に書かずに出力します。`run.rb`が、CRubyとPicoRubyの出力を1行ずつ比べます。
+Values that vary by OS or machine are printed rather than written as expected values. `run.rb` compares CRuby's and PicoRuby's output line by line.
 
-### `test/frameworks`のsample
+### Samples in `test/frameworks`
 
-`test/frameworks/run.rb`の`FRAMEWORKS`は、道具ごとに、起動するcommand（`command`）、出力からtest1件ずつの結果を取り出すlambda（`results`）、集計の行の正規表現（`summary`）を持ちます。sampleの`minitest_sample.rb`、`test_unit_sample.rb`、`rspec_sample_spec.rb`は、通るtestと落ちるtestを1つずつ持ちます。
+`FRAMEWORKS` in `test/frameworks/run.rb` holds, for each tool, the command to start (`command`), a lambda that extracts each test's result from the output (`results`), and a regular expression for the summary line (`summary`). The samples `minitest_sample.rb`, `test_unit_sample.rb` and `rspec_sample_spec.rb` each have one passing and one failing test.
 
-`test/frameworks/unsupported.txt`に`<道具>: <理由>`で載る道具は、理由を出して飛ばします。
+A tool listed in `test/frameworks/unsupported.txt` as `<tool>: <reason>` is skipped with its reason printed.
 
 ### Sinatra
 
-`test/sinatra`は、同じSinatraのappを、CRubyとPicoRubyで同じrack handler（`picoruby/lib/rackup/handler/picoruby.rb`）を使って起動し、応答を手で比べるためのappです。`rake test`には入っていません。repoのrootで、次を順に走らせます。2つのserverは別のterminalで起動します。
+`test/sinatra` is an app for starting the same Sinatra app on CRuby and on PicoRuby with the same Rack handler (`picoruby/lib/rackup/handler/picoruby.rb`) and comparing the responses by hand. It is not part of `rake test`. Run the following in order from the repository root, starting the two servers in separate terminals.
 
 ```
 BUNDLE_GEMFILE=test/sinatra/Gemfile bundle install
@@ -73,11 +73,11 @@ ruby test/sinatra/sinatra_probe.rb 9393
 ruby test/sinatra/sinatra_probe.rb 9394
 ```
 
-`sinatra_probe.rb`は、`config.ru`の各routeへrequestを送り、応答を出します。2つの出力は、`/`と`/json`の応答にあるRubyの名前と版、`/redirect`の`Location`にあるportだけが違います。
+`sinatra_probe.rb` sends a request to each route in `config.ru` and prints the responses. The two outputs differ only in the Ruby name and version in the `/` and `/json` responses and in the port in the `Location` of `/redirect`.
 
-## tools
+## Tools
 
-| script | すること |
+| Script | What it does |
 | --- | --- |
-| `tools/check_no_comments.rb <file>...` | 渡したRubyのfileにcommentがあれば、その行を出してexit 1で終わる |
-| `tools/gen_sha512_constants.rb` | `picoruby/lib/digest/sha512_constants.rb`を生成する |
+| `tools/check_no_comments.rb <file>...` | Prints the comment lines in the given Ruby files and exits 1 if there are any |
+| `tools/gen_sha512_constants.rb` | Generates `picoruby/lib/digest/sha512_constants.rb` |

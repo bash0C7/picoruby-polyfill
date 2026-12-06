@@ -1,40 +1,40 @@
 # picoruby-bundler
 
-使い方はREADME.md、構成とtestの形はDEVELOPMENT.mdに書いてある。作業を始める前に両方を全文読む。
+Usage is in README.md; the layout and the shape of tests are in DEVELOPMENT.md. Read both in full before starting work.
 
-## 目的
+## Goal
 
-PicoRubyをCRubyの代わりに使い、pure Rubyのgemを書き換えずに動かす。合格の基準は、CRubyと同じ振る舞い（戻り値、出力、例外のclassとmessage、exit status）。
+Use PicoRuby in place of CRuby to run pure Ruby gems without changing them. The bar is the same behavior as CRuby: return values, output, exception classes and messages, and exit status.
 
-特定のgemやframeworkに合わせた直しはしない。あるgemで見つけた差は、同じ種類の差の1つとして扱い、その種類をまとめて揃える。例えば、rspecが`SecurityError`を参照して落ちたときは、`SecurityError`だけを足すのでなく、CRubyのcoreの例外classを全部PicoRubyと比べて、欠けたものを揃える。
+Do not make fixes tailored to a particular gem or framework. Treat a difference found through one gem as one instance of its kind, and fix the whole kind. For example, when rspec failed by referencing `SecurityError`, do not add `SecurityError` alone; compare every core exception class of CRuby with PicoRuby and add the missing ones.
 
-## 変える場所
+## Where changes go
 
-変えるのはこのrepoの中だけ。PicoRuby本体、mruby、install済みのgemは変えない。
+Change only this repository. Do not change PicoRuby itself, mruby, or installed gems.
 
-| 差の種類 | 置き場 |
+| Kind of difference | Place |
 | --- | --- |
-| CRubyの標準libraryやC拡張が無い | `picoruby/lib/<feature>.rb`（CRubyのfeature名と同じ名前） |
-| coreのclassやmethodの振る舞いが違う | `picoruby/lib/picoruby_compat/<topic>.rb`。`picoruby/lib/picoruby_compat.rb`から`require`し、`private_initialize`を最後に置く |
-| VMの意味、compiler、組み込みgemのCが違う | このrepoのissue。testは`unsupported.txt`に理由とissue番号を書いて飛ばす |
+| A CRuby standard library or C extension is missing | `picoruby/lib/<feature>.rb`, named after CRuby's feature name |
+| A core class or method behaves differently | `picoruby/lib/picoruby_compat/<topic>.rb`, required from `picoruby/lib/picoruby_compat.rb` with `private_initialize` kept last |
+| The VM semantics, the compiler, or a built-in gem's C code differs | An issue in this repository. The test is skipped with the reason and the issue number in `unsupported.txt` |
 
-## 差の調べ方
+## Tracing a difference
 
-- 同じprobeをCRubyとPicoRubyで走らせ、差を出力で示してから直す。
-- 挙動を決めるsourceを行単位で辿り、原因の行を特定する。`<picoruby>`をPicoRubyのcheckoutとして、主な場所は次のとおり。
-  - PicoRubyの組み込みgemのRuby部分：`<picoruby>/mrbgems/<gem>/mrblib`
-  - mrubyのVM：`<picoruby>/mrbgems/picoruby-mruby/lib/mruby/src/vm.c`
-  - PicoRubyのcompiler：`<picoruby>/mrbgems/mruby-compiler/src/codegen.c`
-- 対照実験では変数を1つだけ変える。
-- その差を調べるためだけのprobeと仮置き（stubや定数の差し替え）は`tmp/`に置き、直しには使わない。他の差を調べるときにも使う道具は`tools/`に置いてcommitする。
+- Run the same probe on CRuby and PicoRuby and show the difference in their output before fixing it.
+- Follow the source that decides the behavior line by line and find the line that causes it. With `<picoruby>` as a PicoRuby checkout, the main places are:
+  - Ruby parts of PicoRuby's built-in gems: `<picoruby>/mrbgems/<gem>/mrblib`
+  - mruby's VM: `<picoruby>/mrbgems/picoruby-mruby/lib/mruby/src/vm.c`
+  - PicoRuby's compiler: `<picoruby>/mrbgems/mruby-compiler/src/codegen.c`
+- In a control experiment, change one variable only.
+- Probes and stand-ins (stubs, swapped constants) used only to investigate one difference go in `tmp/` and are never used as the fix. Tools that also serve other investigations go in `tools/` and are committed.
 
-## test
+## Tests
 
-- 直しには、DEVELOPMENT.mdの「test」の形のtestを足す。
-- 起動時に読むcompatが増えると、heapの余裕が小さいtestが落ちる。compatを足したら全量を回す。
+- Every fix comes with a test in the shape described under "Tests" in DEVELOPMENT.md.
+- As more compat code loads at boot, tests with little heap headroom start to fail. Run the whole suite after adding compat code.
 
-## commitの前に
+## Before a commit
 
-- `PICORUBY=<binary> rake test`の全量を回す。SKIPは`unsupported.txt`に理由があるものだけ。
-- codeにcommentを書かない。理由はcommit messageのbodyに書く。変えたRubyのfileを`ruby tools/check_no_comments.rb <file>...`に渡し、`0 comments`を確かめる。
-- 開発の道具はRubyで書く。codeの構造はPrismで読む。
+- Run the whole suite with `PICORUBY=<binary> rake test`. The only SKIPs allowed are those with a reason in `unsupported.txt`.
+- Write no comments in code. Put the reasons in the commit message body. Pass the changed Ruby files to `ruby tools/check_no_comments.rb <file>...` and confirm `0 comments`.
+- Write development tools in Ruby. Read code structure with Prism.
