@@ -388,4 +388,28 @@ check("Thread#raise on current thread", "self") do
   end
 end
 
+at_exit do
+  ae_queue = Queue.new
+  ae_thread = Thread.new(ae_queue) { |queue| queue.pop.to_s + "!" }
+  ae_queue.push("done")
+  check("Thread#join in at_exit returns the thread", true) { ae_thread.join.equal?(ae_thread) }
+  check("Thread#value in at_exit", "done!") { ae_thread.value }
+  check("Thread#status in at_exit after join", false) { ae_thread.status }
+
+  ae_queue2 = Queue.new
+  ae_thread2 = Thread.new(ae_queue2) { |queue| queue.pop.to_s + "?" }
+  ae_queue2.push("wait")
+  check("Thread#join with timeout in at_exit returns the thread", true) { ae_thread2.join(5).equal?(ae_thread2) }
+  check("Thread#value in at_exit after join with timeout", "wait?") { ae_thread2.value }
+
+  ae_queue3 = Queue.new
+  ae_thread3 = Thread.new(ae_queue3) { |queue| queue.pop }
+  check("Thread#join with timeout in at_exit expires", nil) { ae_thread3.join(0.01) }
+  ae_queue3.push(1)
+  check("Thread#value in at_exit after expired join with timeout", 1) { ae_thread3.value }
+
+  check_raises("Thread#join in at_exit re-raises the thread exception", ArgumentError, "at_exit bad") { Thread.new { raise ArgumentError, "at_exit bad" }.join }
+  exit($check_failures == 0 ? 0 : 1)
+end
+
 check_finish

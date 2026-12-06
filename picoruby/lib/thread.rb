@@ -298,12 +298,18 @@ class Thread
     ::Kernel.raise ThreadError, "Target thread must not be current thread" if equal?(Thread.current)
     ::Kernel.raise ThreadError, "Target thread must not be main thread" if equal?(Thread.main)
     if limit.nil?
-      @task.join
+      begin
+        @task.join
+      rescue RuntimeError => e
+        ::Kernel.raise unless e.message == "join can only be called from running task"
+        Task.run while @task.status != :DORMANT
+      end
     else
       started = Task.tick
       limit_ms = (limit * 1000).to_i
       while @task.status != :DORMANT
         return nil if Task.tick - started >= limit_ms
+        Task.pass
         sleep 0.002
       end
     end
