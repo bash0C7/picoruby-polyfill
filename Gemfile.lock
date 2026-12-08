@@ -1,0 +1,31 @@
+GIT
+  remote: https://github.com/bash0C7/picoruby-bundler
+  revision: 4322bf1671a44203ce7ef3f73b4042b808b2f0dc
+  branch: main
+  specs:
+    bundler-picoruby (0.1.0)
+
+PATH
+  remote: .
+  specs:
+    picoruby-polyfill (0.1.0)
+
+GEM
+  remote: https://rubygems.org/
+  specs:
+
+PLATFORMS
+  arm64-darwin-25
+  ruby
+
+DEPENDENCIES
+  bundler-picoruby!
+  picoruby-polyfill!
+
+CHECKSUMS
+  bundler (4.0.12) sha256=7f8b757d28dfb636e7b24fba2344ac6dd13b5b24f4b46d62573d483f211825ac
+  bundler-picoruby (0.1.0)
+  picoruby-polyfill (0.1.0)
+
+BUNDLED WITH
+  4.0.12

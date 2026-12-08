@@ -45,8 +45,6 @@ lists = {
   } + %w[Time#to_date Time#to_datetime Time#to_time]
 }
 
-lists["rubygems"] = lines_for(Gem) + ["Kernel#gem"]
-
 lists["encoding"] = lines_for(Encoding)
 
 lists["nokogiri"] = [Nokogiri, Nokogiri::XML::Node, Nokogiri::XML::Document, Nokogiri::XML::DocumentFragment, Nokogiri::HTML4::Document, Nokogiri::HTML4::DocumentFragment].flat_map { |m| lines_for(m) }

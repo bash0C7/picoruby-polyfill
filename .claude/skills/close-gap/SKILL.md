@@ -1,6 +1,6 @@
 ---
 name: close-gap
-description: Use in picoruby-bundler to close one difference in behavior between PicoRuby and CRuby. Requests such as "X does not work on PicoRuby", "the result differs from CRuby", "a NoMethodError/NameError only on PicoRuby", "add it to compat", or in Japanese 「PicoRubyだとXが動かない」「CRubyと結果が違う」「compatに足して」. The steps from showing the difference in output, finding the line that causes it, fixing the whole kind of difference in picoruby/lib with tests, to passing the whole suite and committing.
+description: Use in picoruby-polyfill to close one difference in behavior between PicoRuby and CRuby. Requests such as "X does not work on PicoRuby", "the result differs from CRuby", "a NoMethodError/NameError only on PicoRuby", "add it to the polyfill", or in Japanese 「PicoRubyだとXが動かない」「CRubyと結果が違う」「polyfillに足して」. The steps from showing the difference in output, finding the line that causes it, fixing the whole kind of difference in picoruby/lib with tests, to passing the whole suite and committing.
 ---
 
 # Close one difference from CRuby
@@ -11,14 +11,14 @@ The goal is to close one difference, together with the rest of its kind, in a fo
 
 ## 1. Show the difference in output
 
-Write a minimal probe in `tmp/` and run it on CRuby and PicoRuby. Load the compat setup that `ruby test/stdlib/run.rb` writes into PicoRuby.
+Write a minimal probe in `tmp/` and run it on CRuby and PicoRuby. Load the setup that `ruby test/polyfillability/run.rb` writes into PicoRuby.
 
 ```
 ruby tmp/<probe>.rb
-<binary> -r tmp/stdlib_test/setup.rb tmp/<probe>.rb
+<binary> -r tmp/polyfillability_test/setup.rb tmp/<probe>.rb
 ```
 
-For a probe that loads gems, run it with `bundle picoruby exec` from that gem's `Gemfile`, following the run-gem-on-picoruby skill.
+For a probe that loads gems, put a `Gemfile` with those gems and the two lines from "Installing" in README in `tmp/<topic>/`, run `bundle install` there, and run the probe with `bundle picoruby exec`.
 
 ## 2. Find the line that causes it
 
@@ -36,10 +36,10 @@ Choose the place from the table under "Where changes go" in CLAUDE.md. Hand diff
 
 ## 5. Add tests
 
-Write the test in the shape of "Tests in `test/stdlib`" in DEVELOPMENT.md, add it to `NAMES`, and run that test alone.
+Write the test in the shape of "Tests in `test/polyfillability`" in DEVELOPMENT.md, add it to `NAMES`, and run that test alone.
 
 ```
-PICORUBY=<binary> ruby test/stdlib/run.rb <name>
+PICORUBY=<binary> ruby test/polyfillability/run.rb <name>
 ```
 
 Write the reason for a difference Ruby cannot close in `<name>_unsupported.txt`.

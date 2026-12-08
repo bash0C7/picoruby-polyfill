@@ -1,22 +1,22 @@
-# picoruby-bundler
+# picoruby-polyfill
 
 Usage is in README.md; the layout and the shape of tests are in DEVELOPMENT.md. Read both in full before starting work.
 
 ## Goal
 
-Use PicoRuby in place of CRuby to run pure Ruby gems without changing them. The bar is the same behavior as CRuby: return values, output, exception classes and messages, and exit status.
+Make pure Ruby gems written for CRuby run unchanged on PicoRuby through picoruby-bundler. The bar is the same behavior as CRuby: return values, output, exception classes and messages, and exit status.
 
 Do not make fixes tailored to a particular gem or framework. Treat a difference found through one gem as one instance of its kind, and fix the whole kind. For example, when rspec failed by referencing `SecurityError`, do not add `SecurityError` alone; compare every core exception class of CRuby with PicoRuby and add the missing ones.
 
 ## Where changes go
 
-Change only this repository. Do not change PicoRuby itself, mruby, or installed gems.
+Change only this repository. Do not change PicoRuby itself, mruby, or installed gems. How the polyfill is put on `$LOAD_PATH` and required belongs to picoruby-bundler.
 
 | Kind of difference | Place |
 | --- | --- |
 | A CRuby standard library or C extension is missing | `picoruby/lib/<feature>.rb`, named after CRuby's feature name |
-| A core class or method behaves differently | `picoruby/lib/picoruby_compat/<topic>.rb`, required from `picoruby/lib/picoruby_compat.rb` with `private_initialize` kept last |
-| The VM semantics, the compiler, or a built-in gem's C code differs | An issue in this repository. The test is skipped with the reason and the issue number in `unsupported.txt` |
+| A core class or method behaves differently | `picoruby/lib/picoruby_polyfill/<topic>.rb`, required from `picoruby/lib/picoruby_polyfill.rb` before `private_initialize` |
+| The VM semantics, the compiler, or a built-in gem's C code differs | An issue in this repository. The test is skipped with the reason and the issue number in `<name>_unsupported.txt` |
 
 ## Tracing a difference
 
@@ -31,10 +31,10 @@ Change only this repository. Do not change PicoRuby itself, mruby, or installed 
 ## Tests
 
 - Every fix comes with a test in the shape described under "Tests" in DEVELOPMENT.md.
-- As more compat code loads at boot, tests with little heap headroom start to fail. Run the whole suite after adding compat code.
+- As more polyfill code loads at boot, tests with little heap headroom start to fail. Run the whole suite after adding polyfill code.
 
 ## Before a commit
 
-- Run the whole suite with `PICORUBY=<binary> rake test`. The only SKIPs allowed are those with a reason in `unsupported.txt`.
+- Run the whole suite with `PICORUBY=<binary> rake test`. The only SKIPs allowed are those with a reason in `<name>_unsupported.txt`.
 - Write no comments in code. Put the reasons in the commit message body. Pass the changed Ruby files to `ruby tools/check_no_comments.rb <file>...` and confirm `0 comments`.
 - Write development tools in Ruby. Read code structure with Prism.

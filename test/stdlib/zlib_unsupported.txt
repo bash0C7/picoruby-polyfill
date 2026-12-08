@@ -1,1 +1,0 @@
-Zlib::Deflate#params: CRuby's zlib.bundle (zlib 1.2.12) segfaults in rb_deflate_params on every call, so no CRuby output exists to compare; the shim implements it and the method is untested

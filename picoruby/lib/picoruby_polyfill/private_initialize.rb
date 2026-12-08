@@ -1,5 +1,5 @@
 class Module
-  def __picoruby_compat_privatize_initialize(seen)
+  def __picoruby_polyfill_privatize_initialize(seen)
     return if seen[object_id]
     seen[object_id] = true
     public_names = public_instance_methods(false)
@@ -8,13 +8,13 @@ class Module
     end
     constants.each do |const|
       value = const_get(const)
-      value.__picoruby_compat_privatize_initialize(seen) if value.is_a?(Module)
+      value.__picoruby_polyfill_privatize_initialize(seen) if value.is_a?(Module)
     end
   end
 end
 
-Object.__picoruby_compat_privatize_initialize({})
+Object.__picoruby_polyfill_privatize_initialize({})
 
 class Module
-  remove_method :__picoruby_compat_privatize_initialize
+  remove_method :__picoruby_polyfill_privatize_initialize
 end

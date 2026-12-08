@@ -2,10 +2,6 @@ if ENV["PICO_SETUP"]
   load ENV["PICO_SETUP"]
 end
 
-if ENV["PICO_STDLIB"]
-  $LOAD_PATH.unshift ENV["PICO_STDLIB"]
-end
-
 if ENV["PICO_LOAD_PATH"]
   ENV["PICO_LOAD_PATH"].split(":").each { |dir| $LOAD_PATH << dir }
 end
