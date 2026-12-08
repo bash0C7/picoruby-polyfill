@@ -44,10 +44,12 @@ A test consists of the following files. Adding `<name>` to `NAMES` in `test/poly
 | File | Contents |
 | --- | --- |
 | `<name>_test.rb` | After `require_relative "check"`, a series of `check(label, expected) { ... }` and `check_raises(label, klass, message)`, ending with `check_finish`. Prints `ok <label>` on a match and `NG <label>: ...` otherwise |
-| `<name>_methods.txt` | The names of the methods and classes checked, one per line. CRuby's output needs an `ok` line whose label starts with that name as its first word |
+| `<name>_methods.txt` | The names of the methods and classes checked, one per line. CRuby's output needs an `ok` line whose label starts with that name as its first word. A list of a CRuby library's API is written by `dump_methods.rb`; a list of the behaviors one fix changes is written with its test |
 | `<name>_unsupported.txt` | Names from `<name>_methods.txt` that PicoRuby cannot match, as `<name>: <reason>`. These names need no `ok` line |
 
 Values that vary by OS or machine are printed rather than written as expected values. `run.rb` compares CRuby's and PicoRuby's output line by line.
+
+`ruby test/polyfillability/dump_methods.rb [<dir>]` writes the API lists from the running CRuby into `test/polyfillability`, or into `<dir>`. When several tests check one library, as `bigdecimal_test.rb` and `bigdecimal_math_test.rb` check BigDecimal, it gives each test's list the names that test's CRuby output has an `ok` line for, and stops if a name has none.
 
 ## Tools
 

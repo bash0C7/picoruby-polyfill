@@ -1,10 +1,13 @@
 Kernel#require
 Kernel.require
 Time#httpdate
-Time#iso8601
 Time#rfc2822
-Time#xmlschema
+Time#rfc822
 Time.httpdate
 Time.iso8601
 Time.parse
 Time.rfc2822
+Time.rfc822
+Time.strptime
+Time.xmlschema
+Time.zone_offset

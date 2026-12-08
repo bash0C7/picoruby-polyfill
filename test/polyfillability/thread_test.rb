@@ -388,6 +388,52 @@ check("Thread#raise on current thread", "self") do
   end
 end
 
+kill_victim = Thread.new { Queue.new.pop }
+wait_sleep(kill_victim)
+check("Thread.kill kills the thread and returns it", [true, false]) { [Thread.kill(kill_victim).equal?(kill_victim), (kill_victim.join; kill_victim.status)] }
+check("Thread.handle_interrupt runs the block", 42) { Thread.handle_interrupt(RuntimeError => :never) { 42 } }
+check_raises("Thread.handle_interrupt without a block", ArgumentError, "block is needed.") { Thread.handle_interrupt(RuntimeError => :never) }
+check("Thread.pending_interrupt? with nothing pending", [false, false]) { [Thread.pending_interrupt?, Thread.pending_interrupt?(RuntimeError)] }
+check("Thread#pending_interrupt? with nothing pending", false) { Thread.current.pending_interrupt? }
+check("Thread.ignore_deadlock defaults to false", false) { Thread.ignore_deadlock }
+check("Thread.ignore_deadlock= sets it", true) do
+  Thread.ignore_deadlock = true
+  value = Thread.ignore_deadlock
+  Thread.ignore_deadlock = false
+  value
+end
+check("Thread#priority of a new thread", 0) { Thread.new { }.priority }
+check("Thread#priority= clamps to -3..3", [3, -3, 1]) do
+  t = Thread.new { }
+  [(t.priority = 10; t.priority), (t.priority = -10; t.priority), (t.priority = 1; t.priority)]
+end
+check("Thread#priority is inherited from the creating thread", 2) do
+  Thread.current.priority = 2
+  value = Thread.new { Thread.current.priority }.value
+  Thread.current.priority = 0
+  value
+end
+check("Thread#group of the main thread is ThreadGroup::Default", true) { Thread.current.group.equal?(ThreadGroup::Default) }
+group_victim = Thread.new { Queue.new.pop }
+probe_group = ThreadGroup.new
+check("ThreadGroup#add moves the thread", [true, true, false]) do
+  [probe_group.add(group_victim).equal?(probe_group), group_victim.group.equal?(probe_group), ThreadGroup::Default.list.include?(group_victim)]
+end
+check("ThreadGroup#list lists the alive threads of the group", [true]) { probe_group.list.map { |t| t.equal?(group_victim) } }
+check("Thread#group is inherited by threads it creates", true) do
+  parent = Thread.new { Thread.new { }.group }
+  probe_group.add(parent)
+  parent.value.equal?(probe_group)
+end
+check("ThreadGroup#enclosed? before enclose", false) { probe_group.enclosed? }
+check("ThreadGroup#enclose returns the group", [true, true]) { [probe_group.enclose.equal?(probe_group), probe_group.enclosed?] }
+check_raises("ThreadGroup#add from an enclosed group", ThreadError, "can't move from the enclosed thread group") { ThreadGroup.new.add(group_victim) }
+check_raises("ThreadGroup#add to an enclosed group", ThreadError, "can't move to the enclosed thread group") { probe_group.add(Thread.current) }
+group_victim.kill
+group_victim.join
+check_raises("Thread::Queue#marshal_dump", TypeError, "can't dump Thread::Queue") { Queue.new.marshal_dump }
+check_raises("Thread::ConditionVariable#marshal_dump", TypeError, "can't dump Thread::ConditionVariable") { ConditionVariable.new.marshal_dump }
+
 at_exit do
   ae_queue = Queue.new
   ae_thread = Thread.new(ae_queue) { |queue| queue.pop.to_s + "!" }

@@ -11,6 +11,7 @@ class Thread
   @registry = {}
   @report_on_exception = true
   @abort_on_exception = false
+  @ignore_deadlock = false
 
   class << self
     def current
@@ -69,6 +70,27 @@ class Thread
       current.kill
     end
 
+    def kill(thread)
+      thread.kill
+    end
+
+    def handle_interrupt(hash)
+      ::Kernel.raise ArgumentError, "block is needed." unless block_given?
+      yield
+    end
+
+    def pending_interrupt?(error = nil)
+      false
+    end
+
+    def ignore_deadlock
+      @ignore_deadlock
+    end
+
+    def ignore_deadlock=(value)
+      @ignore_deadlock = value
+    end
+
     def report_on_exception
       @report_on_exception
     end
@@ -108,6 +130,8 @@ class Thread
     ::Kernel.raise ThreadError, "must be called with a block" unless blk
     __init_state
     @report_on_exception = Thread.report_on_exception
+    @priority = Thread.current.priority
+    @group = Thread.current.group
     thread = self
     @task = Task.new { thread.__run(args, blk) }
     Thread.__register(@task, self)
@@ -123,6 +147,8 @@ class Thread
     @sleeping = false
     @abort_on_exception = false
     @report_on_exception = true
+    @priority = 0
+    @group = nil
   end
 
   def __init_adopted(task)
@@ -277,6 +303,26 @@ class Thread
 
   def alive?
     @task.status != :DORMANT
+  end
+
+  def priority
+    @priority
+  end
+
+  def priority=(value)
+    @priority = value < -3 ? -3 : (value > 3 ? 3 : value)
+  end
+
+  def group
+    @group || ThreadGroup::Default
+  end
+
+  def __group=(group)
+    @group = group
+  end
+
+  def pending_interrupt?(error = nil)
+    false
   end
 
   def status
@@ -480,6 +526,10 @@ class Thread
       end
       self
     end
+
+    def marshal_dump
+      raise TypeError, "can't dump #{self.class}"
+    end
   end
 
   class Queue
@@ -536,6 +586,10 @@ class Thread
 
     def freeze
       raise TypeError, "cannot freeze #{inspect}"
+    end
+
+    def marshal_dump
+      raise TypeError, "can't dump #{self.class}"
     end
 
     def __put(holder)
@@ -656,6 +710,34 @@ class Thread
   end
 
   __start_main
+end
+
+class ThreadGroup
+  def initialize
+    @enclosed = false
+  end
+
+  def list
+    Thread.list.select { |thread| thread.group.equal?(self) }
+  end
+
+  def add(thread)
+    raise ThreadError, "can't move from the enclosed thread group" if thread.group.enclosed?
+    raise ThreadError, "can't move to the enclosed thread group" if enclosed?
+    thread.__group = self
+    self
+  end
+
+  def enclose
+    @enclosed = true
+    self
+  end
+
+  def enclosed?
+    @enclosed
+  end
+
+  Default = new
 end
 
 Task.new do

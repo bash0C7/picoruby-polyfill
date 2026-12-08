@@ -1,0 +1,5 @@
+Thread#backtrace: a Thread runs on a PicoRuby Task, and Task has no way to read the call stack of another task
+Thread#backtrace_locations: a Thread runs on a PicoRuby Task, and Task has no way to read the call stack of another task
+Thread#native_thread_id: every Task runs on the one native thread of the PicoRuby VM, so a Thread has no native thread of its own
+Thread#set_trace_func: PicoRuby's VM has no trace hook; neither TracePoint nor set_trace_func exists
+Thread#add_trace_func: PicoRuby's VM has no trace hook; neither TracePoint nor set_trace_func exists

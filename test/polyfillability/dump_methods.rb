@@ -13,8 +13,41 @@ require "nokogiri"
 require "date"
 require "bigdecimal"
 require "zlib"
+require "yaml"
+require "open3"
+require "rbconfig"
 
-dir =File.expand_path(__dir__)
+dir = File.expand_path(ARGV[0] || __dir__)
+
+def cruby(*args)
+  out, status = Open3.capture2(RbConfig.ruby, *args)
+  raise "#{args.inspect} failed" unless status.success?
+  out.lines(chomp: true)
+end
+
+EXCEPTIONS = <<~'RUBY'
+  walk = lambda do |mod, path, seen|
+    mod.constants(false).sort.each do |c|
+      next if mod == Object && c == :Ractor
+      next if mod == IO && c == :Buffer
+      value = mod.const_get(c)
+      next unless value.is_a?(Module)
+      name = path.empty? ? c.to_s : "#{path}::#{c}"
+      puts name if value.is_a?(Class) && value <= Exception
+      next if seen[value]
+      seen[value] = true
+      walk.(value, name, seen)
+    end
+  end
+  walk.(Object, "", { Object => true })
+RUBY
+
+TIME_ADDED = <<~'RUBY'
+  require "time"
+  in_time_rb = ->(method) { method.source_location&.first == $LOADED_FEATURES.grep(%r{/time\.rb\z}).first }
+  puts Time.instance_methods(false).select { |n| in_time_rb.(Time.instance_method(n)) }.map { |n| "Time##{n}" }
+  puts Time.singleton_methods(false).select { |n| in_time_rb.(Time.method(n)) }.map { |n| "Time.#{n}" }
+RUBY
 
 def lines_for(mod, extra_modules: [], private_names: [])
   out = []
@@ -59,6 +92,23 @@ lists["bigdecimal"] = (BigDecimal.instance_methods(false).reject { |n| BigDecima
 
 lists["zlib"] = lines_for(Zlib) + lines_for(Zlib::ZStream) + lines_for(Zlib::Deflate) + lines_for(Zlib::Inflate) +
   lines_for(Zlib::GzipFile) + lines_for(Zlib::GzipWriter) + lines_for(Zlib::GzipReader) + lines_for(Zlib::GzipFile::Error)
+
+lists["thread"] = [Thread, Thread::Mutex, Thread::Queue, Thread::SizedQueue, Thread::ConditionVariable, ThreadGroup].flat_map { |m| lines_for(m) }
+
+lists["exceptions"] = cruby("--disable-gems", "-e", EXCEPTIONS) + ["NoMatchingPatternKeyError.raised_by_case_in"]
+
+lists["time"] = cruby("--disable-gems", "-e", TIME_ADDED) + ["Kernel#require", "Kernel.require"]
+
+lists["yaml"] = lines_for(Psych)
+
+parts = { "bigdecimal" => %w[bigdecimal bigdecimal_math] }
+parts.each do |name, tests|
+  all = lists.delete(name).uniq
+  covered = tests.to_h { |test| [test, cruby(File.join(__dir__, "#{test}_test.rb")).grep(/\Aok /).map { |l| l.split(" ")[1] }] }
+  missing = all - covered.values.flatten
+  raise "#{name}: no test checks #{missing.join(" ")}" unless missing.empty?
+  covered.each { |test, names| lists[test] = all & names }
+end
 
 lists.each do |name, lines|
   File.write(File.join(dir, "#{name}_methods.txt"), lines.uniq.sort.join("\n") + "\n")

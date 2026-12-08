@@ -179,11 +179,13 @@ IOError
 IndexError
 Interrupt
 KeyError
+LoadError
 LocalJumpError
 Math::DomainError
 NameError
 NoMatchingPatternError
 NoMatchingPatternKeyError
+NoMatchingPatternKeyError.raised_by_case_in
 NoMemoryError
 NoMethodError
 NotImplementedError
@@ -204,5 +206,3 @@ ThreadError
 TypeError
 UncaughtThrowError
 ZeroDivisionError
-LoadError
-NoMatchingPatternKeyError.raised_by_case_in
