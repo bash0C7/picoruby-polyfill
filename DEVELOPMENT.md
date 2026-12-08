@@ -57,6 +57,8 @@ A test consists of the following files. Adding `<name>` to `NAMES` in `test/stdl
 
 Values that vary by OS or machine are printed rather than written as expected values. `run.rb` compares CRuby's and PicoRuby's output line by line.
 
+`run.rb` writes the `setup.rb` that PicoRuby loads from `bundler_require_fixtures/Gemfile`, as `bundle install` does for an app. The `bundler_require` test runs `Bundler.require` over the gems of that `Gemfile`: CRuby's Bundler on CRuby, and `picoruby/lib/bundler/setup.rb` on PicoRuby.
+
 ### Samples in `test/frameworks`
 
 `FRAMEWORKS` in `test/frameworks/run.rb` holds, for each tool, the command to start (`command`), a lambda that extracts each test's result from the output (`results`), and a regular expression for the summary line (`summary`). The samples `minitest_sample.rb`, `test_unit_sample.rb` and `rspec_sample_spec.rb` each have one passing and one failing test.

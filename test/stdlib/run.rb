@@ -6,13 +6,18 @@ ROOT = File.expand_path("../..", DIR)
 STDLIB = File.join(ROOT, "picoruby/lib")
 PICORUBY = ENV.fetch("PICORUBY", "picoruby")
 TIMEOUT = (ENV["RUN_TIMEOUT"] || "120").to_i
-NAMES = %w[require_relative ruby2_keywords const_source_location conversion yaml rubygems encoding concurrent_engine nokogiri process_system thread monitor stringio strscan pathname rbconfig digest openssl etc date bigdecimal bigdecimal_math zlib time time_kernel exceptions private_initialize]
+NAMES = %w[bundler_require require_relative ruby2_keywords const_source_location conversion yaml rubygems encoding concurrent_engine nokogiri process_system thread monitor stringio strscan pathname rbconfig digest openssl etc date bigdecimal bigdecimal_math zlib time time_kernel exceptions private_initialize]
 
 SETUP_DIR = File.join(ROOT, "tmp/stdlib_test")
 
 $LOAD_PATH.unshift(File.join(ROOT, "lib"))
+require "bundler"
 require "bundler/picoruby"
-Bundler::Picoruby.write(SETUP_DIR, gem_dirs: [], requires: [])
+ENV["BUNDLE_GEMFILE"] = File.join(DIR, "bundler_require_fixtures/Gemfile")
+definition = Bundler.definition
+specs = definition.specs
+ENV.delete("BUNDLE_GEMFILE")
+Bundler::Picoruby.write(SETUP_DIR, gem_dirs: Bundler::Picoruby.gem_dirs(specs), requires: Bundler::Picoruby.requires(definition.dependencies, specs))
 
 def run_interpreter(env, *argv)
   out = err = nil
