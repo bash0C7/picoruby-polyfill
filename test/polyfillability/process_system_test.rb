@@ -1,5 +1,4 @@
 require_relative "check"
-require "process_system" if ENV["PICO_STDLIB"]
 
 check("Kernel#system with a command string", [true, false]) { [system("true"), system("false")] }
 check("Kernel#system with an unknown command", nil) { system("nonesuchcommand_for_the_probe") }

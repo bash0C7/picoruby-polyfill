@@ -18,7 +18,7 @@ ruby tmp/<probe>.rb
 <binary> -r tmp/polyfillability_test/setup.rb tmp/<probe>.rb
 ```
 
-For a probe that loads gems, put a `Gemfile` with those gems and the two lines from "Installing" in README in `tmp/<topic>/`, run `bundle install` there, and run the probe with `bundle picoruby exec`.
+For a probe that loads gems, put a `Gemfile` in `tmp/<topic>/` with those gems, the plugin line from "Installing" in README, and `gem "picoruby-polyfill", path: "<this repository>"` so that the working tree is loaded. Run `bundle install` there and run the probe with `bundle picoruby exec`.
 
 ## 2. Find the line that causes it
 
