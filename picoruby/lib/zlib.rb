@@ -734,7 +734,7 @@ module Zlib
       keep = dict.bytesize > @win ? @win : dict.bytesize
       i = 0
       while i < keep
-        @ring[i] = dict.getbyte(dict.bytesize - keep + i)
+        @ring.setbyte(i, dict.getbyte(dict.bytesize - keep + i))
         i += 1
       end
       @apos = keep
@@ -886,7 +886,7 @@ module Zlib
       @pmask = size - 1
       @win = @window < size ? @window : size
       @rsize = size == 32768 ? size + CHUNK : size * 2
-      @ring = Array.new(@rsize, 0)
+      @ring = "\0".b * @rsize
     end
 
     def compress_block(chunk, final)
@@ -942,7 +942,7 @@ module Zlib
       n = a + dlen
       i = 0
       while i < dlen
-        ring[(a + i) % rsize] = chunk.getbyte(i)
+        ring.setbyte((a + i) % rsize, chunk.getbyte(i))
         i += 1
       end
       strategy = @strategy
@@ -964,7 +964,7 @@ module Zlib
         p = @ins
         p = hstart if p < hstart
         while p < a && p + 2 < n
-          h = ((ring[p % rsize] << 10) ^ (ring[(p + 1) % rsize] << 5) ^ ring[(p + 2) % rsize]) & hmask
+          h = ((ring.getbyte(p % rsize) << 10) ^ (ring.getbyte((p + 1) % rsize) << 5) ^ ring.getbyte((p + 2) % rsize)) & hmask
           prev[p & pmask] = head[h]
           head[h] = p
           p += 1
@@ -978,9 +978,9 @@ module Zlib
           maxl = n - pos
           maxl = 258 if maxl > 258
           if strategy == RLE
-            if pos > hstart && ring[(pos - 1) % rsize] == ring[pos % rsize]
+            if pos > hstart && ring.getbyte((pos - 1) % rsize) == ring.getbyte(pos % rsize)
               l = 1
-              while l < maxl && ring[(pos - 1 + l) % rsize] == ring[(pos + l) % rsize]
+              while l < maxl && ring.getbyte((pos - 1 + l) % rsize) == ring.getbyte((pos + l) % rsize)
                 l += 1
               end
               if l >= 3
@@ -989,15 +989,15 @@ module Zlib
               end
             end
           else
-            h = ((ring[pos % rsize] << 10) ^ (ring[(pos + 1) % rsize] << 5) ^ ring[(pos + 2) % rsize]) & hmask
+            h = ((ring.getbyte(pos % rsize) << 10) ^ (ring.getbyte((pos + 1) % rsize) << 5) ^ ring.getbyte((pos + 2) % rsize)) & hmask
             cand = head[h]
             tries = max_chain
             limit = pos - win
             limit = hstart if limit < hstart
             while cand >= limit && tries > 0
-              if best_len == 0 || ring[(cand + best_len) % rsize] == ring[(pos + best_len) % rsize]
+              if best_len == 0 || ring.getbyte((cand + best_len) % rsize) == ring.getbyte((pos + best_len) % rsize)
                 l = 0
-                while l < maxl && ring[(cand + l) % rsize] == ring[(pos + l) % rsize]
+                while l < maxl && ring.getbyte((cand + l) % rsize) == ring.getbyte((pos + l) % rsize)
                   l += 1
                 end
                 if l > best_len
@@ -1025,7 +1025,7 @@ module Zlib
             stop = pos + best_len
             while j < stop
               if j + 2 < n
-                h = ((ring[j % rsize] << 10) ^ (ring[(j + 1) % rsize] << 5) ^ ring[(j + 2) % rsize]) & hmask
+                h = ((ring.getbyte(j % rsize) << 10) ^ (ring.getbyte((j + 1) % rsize) << 5) ^ ring.getbyte((j + 2) % rsize)) & hmask
                 prev[j & pmask] = head[h]
                 head[h] = j
               end
@@ -1034,7 +1034,7 @@ module Zlib
           end
           pos += best_len
         else
-          b = ring[pos % rsize]
+          b = ring.getbyte(pos % rsize)
           tokens << b
           cost += b < 144 ? 8 : 9
           pos += 1
