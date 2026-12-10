@@ -402,4 +402,16 @@ observe("Enumerator::Lazy#take elements") { (1..Float::INFINITY).lazy.take(3).to
 observe("Enumerator::Lazy#drop elements") { (1..5).lazy.drop(2).to_a }
 observe("Enumerator::Lazy#lazy identity") { lazy = [1, 2, 3].lazy; lazy.lazy.equal?(lazy) }
 
+observe("Enumerator#size of an unsized to_enum on a sized receiver") { [1, 2, 3].to_enum(:each).size }
+observe("Enumerator#size of an unsized to_enum with arguments") { [1, 2, 3].enum_for(:each_slice, 2).size }
+observe("Enumerator#size of an unsized to_enum on a hash") { {a: 1, b: 2}.to_enum(:each).size }
+observe("Enumerator#size of an unsized to_enum on a string") { 'abc'.to_enum(:each_char).size }
+observe("Enumerator#size of an unsized to_enum on a range") { (1..3).to_enum(:each).size }
+observe("Enumerator#size of an unsized to_enum on an integer") { 3.to_enum(:times).size }
+observe("Kernel#to_enum of a collection with a size, map") { CountedCollection.new.to_enum(:map).size }
+observe("Kernel#to_enum of a collection with a size, each_slice") { CountedCollection.new.to_enum(:each_slice, 2).size }
+observe("Kernel#to_enum of a collection with a size, each") { CountedCollection.new.to_enum(:each).size }
+observe("Kernel#enum_for of a lazy enumerator without a size block") { [1, 2, 3].lazy.enum_for(:each_slice, 2).size }
+observe("Kernel#to_enum of a lazy enumerator with a size block") { [1, 2, 3].lazy.to_enum(:each_slice, 2) { 7 }.size }
+
 check_finish

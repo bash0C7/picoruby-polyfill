@@ -144,7 +144,6 @@ Enumerable#each_cons
 Enumerable#cycle
 Enumerable#find
 Enumerable#each_entry
-Kernel#to_enum(size without a size block)
 Enumerable#lazy
 Enumerator::Lazy#map
 Enumerator::Lazy#collect

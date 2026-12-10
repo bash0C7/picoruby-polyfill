@@ -1,1 +1,0 @@
-Kernel#to_enum(size without a size block): mruby's mrblib methods call to_enum without a size block, so a built-in enumerator and a user's to_enum on the same receiver are the same object; the fix is size blocks in mrblib (#ENUM_SIZE_ISSUE)
