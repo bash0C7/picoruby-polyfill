@@ -13,10 +13,8 @@ module Kernel
     redirects += " 2>#{__system_quote(options[:err])}" if options[:err].is_a?(String)
     redirects += " 2>&1" if options[:err] == [:child, :out]
     redirects += " >#{__system_quote(options[:out])}" if options[:out].is_a?(String)
-    output = `#{prefix}#{command}#{redirects}; echo "exit:$?"`
-    marker = output.rindex("exit:")
-    status = output[marker + 5, output.size].to_i
-    captured = output[0, marker]
+    captured = `#{prefix}#{command}#{redirects}`
+    status = $?.exitstatus
     if options[:out].respond_to?(:write)
       options[:out].write(captured)
     else

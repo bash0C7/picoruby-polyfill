@@ -2,6 +2,18 @@ require_relative "check"
 
 check("Kernel#system with a command string", [true, false]) { [system("true"), system("false")] }
 check("Kernel#system with an unknown command", nil) { system("nonesuchcommand_for_the_probe") }
+check("Kernel#system sets $? to the command's status", [false, 4, false]) do
+  result = system("exit 4")
+  [result, $?.exitstatus, $?.success?]
+end
+check("Kernel#system sets $? when the command fails", [false, 1, false]) do
+  result = system("false")
+  [result, $?.exitstatus, $?.success?]
+end
+check("Kernel#system sets $? on success", [true, 0, true]) do
+  result = system("true")
+  [result, $?.exitstatus, $?.success?]
+end
 check("Kernel#system with arguments", [true, false]) { [system("test", "a b", "=", "a b"), system("test", "a", "=", "b")] }
 check("Kernel#system with a quote in an argument", true) { system("test", "it's", "=", "it's") }
 check("Kernel#system with an environment", [true, false]) { [system({ "PROBE_VAR" => "x y" }, "test \"$PROBE_VAR\" = 'x y'"), system({ "PROBE_VAR" => "z" }, "test \"$PROBE_VAR\" = 'x y'")] }
