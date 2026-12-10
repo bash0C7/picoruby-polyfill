@@ -5,6 +5,7 @@ DIR = File.expand_path(__dir__)
 ROOT = File.expand_path("../..", DIR)
 PICORUBY = ENV.fetch("PICORUBY", "picoruby")
 TIMEOUT = (ENV["RUN_TIMEOUT"] || "120").to_i
+NOFILE = [256, Process.getrlimit(:NOFILE)[1]]
 NAMES = %w[require_relative ruby2_keywords const_source_location conversion yaml encoding concurrent_engine nokogiri process_system thread monitor stringio strscan pathname digest openssl etc date bigdecimal bigdecimal_math zlib time time_kernel exceptions private_initialize]
 
 SETUP_DIR = File.join(ROOT, "tmp/polyfillability_test")
@@ -21,7 +22,7 @@ Bundler::Picoruby.write(SETUP_DIR, definition.dependencies, specs)
 def run_interpreter(env, *argv)
   out = err = nil
   status = nil
-  Open3.popen3(env, *argv, pgroup: true) do |stdin, stdout, stderr, wait|
+  Open3.popen3(env, *argv, pgroup: true, rlimit_nofile: NOFILE) do |stdin, stdout, stderr, wait|
     stdin.close
     reader_out = Thread.new { stdout.read }
     reader_err = Thread.new { stderr.read }
