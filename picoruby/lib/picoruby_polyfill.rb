@@ -1,4 +1,5 @@
 require "picoruby_polyfill/require_relative"
+require "picoruby_polyfill/ruby_constants"
 require "picoruby_polyfill/ruby2_keywords"
 require "picoruby_polyfill/const_source_location"
 require "picoruby_polyfill/conversion"

@@ -1,0 +1,1 @@
+RUBY_PATCHLEVEL: RUBY_VERSION on PicoRuby is mruby's language version (mruby src/version.c sets it from MRUBY_RUBY_VERSION in include/mruby/version.h), and mruby has no patch level for it; MRUBY_RELEASE_TEENY counts mruby releases, not patches of a language version
