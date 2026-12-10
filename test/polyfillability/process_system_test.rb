@@ -46,4 +46,23 @@ check("Kernel#system with exception: true", [true, "raised"]) do
 end
 check("Kernel#system is private", false) { Object.new.respond_to?(:system) }
 
+check("IO.popen with a command string", "a b\n") { IO.popen("echo 'a b'") { |io| io.read } }
+check("IO.popen with an array", "a b\n") { IO.popen(["echo", "a b"]) { |io| io.read } }
+check("IO.popen with a quote in an array element", "it's") { IO.popen(["printf", "%s", "it's"]) { |io| io.read } }
+check("IO.popen with a shell character in an array element", "$HOME;x") { IO.popen(["printf", "%s", "$HOME;x"]) { |io| io.read } }
+check("IO.popen with an environment and a string", "x y\n") { IO.popen({ "PROBE_VAR" => "x y" }, "echo \"$PROBE_VAR\"") { |io| io.read } }
+check("IO.popen with an environment and an array", "x y\n") { IO.popen({ "PROBE_VAR" => "x y" }, ["sh", "-c", "echo \"$PROBE_VAR\""]) { |io| io.read } }
+check("IO.popen with an environment inside the array", "x y\n") { IO.popen([{ "PROBE_VAR" => "x y" }, "sh", "-c", "echo \"$PROBE_VAR\""]) { |io| io.read } }
+check("IO.popen with an array and a write mode", "abc") do
+  IO.popen(["cat"], "r+") do |io|
+    io.write("abc")
+    io.close_write
+    io.read
+  end
+end
+check("IO.popen sets $? from an array command", 3) do
+  IO.popen(["sh", "-c", "exit 3"]) { |io| io.read }
+  $?.exitstatus
+end
+
 check_finish

@@ -29,3 +29,22 @@ module Kernel
     "'" + text.to_s.gsub("'", "'\\\\''") + "'"
   end
 end
+
+class IO
+  class << self
+    alias __popen_command_string popen
+
+    def popen(*args, **opts, &block)
+      env = args.first.is_a?(Hash) ? args.shift : {}
+      command = args.shift
+      if command.is_a?(Array)
+        command = command.dup
+        env = env.merge(command.shift) if command.first.is_a?(Hash)
+        command = command.map { |arg| __system_quote(arg) }.join(" ")
+      end
+      prefix = ""
+      env.each { |name, value| prefix += "export #{name}=#{__system_quote(value)}; " }
+      __popen_command_string(prefix + command, *args, **opts, &block)
+    end
+  end
+end
