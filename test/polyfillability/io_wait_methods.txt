@@ -1,0 +1,9 @@
+io/wait
+IO::READABLE
+IO::PRIORITY
+IO::WRITABLE
+IO#wait
+IO#wait_readable
+IO#wait_writable
+IO#wait_priority
+IO#wait_readable_buffered
