@@ -159,7 +159,7 @@ class << env
   end
 
   def each
-    return enum_for(:each) unless block_given?
+    return enum_for(:each) { size } unless block_given?
     PicorubyPolyfillEnv::HASH.to_a.each { |pair| yield pair }
     self
   end
@@ -167,19 +167,19 @@ class << env
   alias each_pair each
 
   def each_key
-    return enum_for(:each_key) unless block_given?
+    return enum_for(:each_key) { size } unless block_given?
     PicorubyPolyfillEnv::HASH.keys.each { |key| yield key }
     self
   end
 
   def each_value
-    return enum_for(:each_value) unless block_given?
+    return enum_for(:each_value) { size } unless block_given?
     PicorubyPolyfillEnv::HASH.values.each { |value| yield value }
     self
   end
 
   def select
-    return enum_for(:select) unless block_given?
+    return enum_for(:select) { size } unless block_given?
     result = {}
     PicorubyPolyfillEnv::HASH.to_a.each { |key, value| result[key] = value if yield(key, value) }
     result
@@ -188,14 +188,14 @@ class << env
   alias filter select
 
   def reject
-    return enum_for(:reject) unless block_given?
+    return enum_for(:reject) { size } unless block_given?
     result = {}
     PicorubyPolyfillEnv::HASH.to_a.each { |key, value| result[key] = value unless yield(key, value) }
     result
   end
 
   def select!
-    return enum_for(:select!) unless block_given?
+    return enum_for(:select!) { size } unless block_given?
     changed = false
     PicorubyPolyfillEnv::HASH.to_a.each do |key, value|
       next if yield(key, value)
@@ -208,13 +208,13 @@ class << env
   alias filter! select!
 
   def keep_if
-    return enum_for(:keep_if) unless block_given?
+    return enum_for(:keep_if) { size } unless block_given?
     PicorubyPolyfillEnv::HASH.to_a.each { |key, value| PicorubyPolyfillEnv::SOURCE.delete(key) unless yield(key, value) }
     self
   end
 
   def reject!
-    return enum_for(:reject!) unless block_given?
+    return enum_for(:reject!) { size } unless block_given?
     changed = false
     PicorubyPolyfillEnv::HASH.to_a.each do |key, value|
       next unless yield(key, value)
@@ -225,7 +225,7 @@ class << env
   end
 
   def delete_if
-    return enum_for(:delete_if) unless block_given?
+    return enum_for(:delete_if) { size } unless block_given?
     PicorubyPolyfillEnv::HASH.to_a.each { |key, value| PicorubyPolyfillEnv::SOURCE.delete(key) if yield(key, value) }
     self
   end

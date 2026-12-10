@@ -271,4 +271,17 @@ env_case("ENV.store with a name that holds =") { ENV.store("P=X", "1") }
 env_case("ENV.public_methods") { (ENV.public_methods - Object.instance_methods).sort }
 env_case("ENV.singleton_class ancestors") { ENV.singleton_class.ancestors.include?(Enumerable) }
 
+env_case("ENV.each noblock size") { ENV.each.size }
+env_case("ENV.each_pair noblock size") { ENV.each_pair.size }
+env_case("ENV.each_key noblock size") { ENV.each_key.size }
+env_case("ENV.each_value noblock size") { ENV.each_value.size }
+env_case("ENV.select noblock size") { ENV.select.size }
+env_case("ENV.filter noblock size") { ENV.filter.size }
+env_case("ENV.reject noblock size") { ENV.reject.size }
+env_case("ENV.select! noblock size") { ENV.select!.size }
+env_case("ENV.filter! noblock size") { ENV.filter!.size }
+env_case("ENV.keep_if noblock size") { ENV.keep_if.size }
+env_case("ENV.reject! noblock size") { ENV.reject!.size }
+env_case("ENV.delete_if noblock size") { ENV.delete_if.size }
+
 check_finish

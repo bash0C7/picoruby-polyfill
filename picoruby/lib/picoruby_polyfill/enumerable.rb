@@ -9,7 +9,9 @@ class Enumerator
     end
 
     def each(*args, &block)
-      return enum_for(:each, *args) unless block
+      unless block
+        return args.empty? ? enum_for(:each) { size } : enum_for(:each, *args)
+      end
       @__enums.each { |enum| enum.each(*args, &block) }
       self
     end
