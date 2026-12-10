@@ -15,7 +15,7 @@ This repository is the gem `picoruby-polyfill`. The gem ships `picoruby/lib`, as
 
 picoruby-bundler (https://github.com/bash0C7/picoruby-bundler) loads the gem on PicoRuby through two entries of `spec.metadata` in the gemspec. In the `.bundle/picoruby/setup.rb` it writes on `bundle install`, it puts the gem's `picoruby_load_path` directory (`picoruby/lib`) in front of `$LOAD_PATH` and requires the `picoruby_require` feature (`picoruby_polyfill`). `picoruby/lib` is not in the gem's `require_paths`, so on CRuby its files are not on `$LOAD_PATH`.
 
-On a PicoRuby that has `SQLite3` built in, `picoruby_polyfill/sqlite3` makes `require "sqlite3"` load `sqlite3_core.rb` and `sqlite3_pragmas.rb`, which bring the built-in SQLite3 to the behavior of the sqlite3 gem 2.9.2. Without `SQLite3`, nothing is loaded.
+On a PicoRuby that has `SQLite3` built in, `StdlibOnBuiltin::POLYFILLS` in `picoruby_polyfill/stdlib_on_builtin.rb` makes `require "sqlite3"` load `sqlite3_core.rb` and `sqlite3_pragmas.rb`, which bring the built-in SQLite3 to the behavior of the sqlite3 gem 2.9.2. A PicoRuby without `SQLite3` raises `LoadError` on `require "sqlite3"` before either is loaded.
 
 `rbconfig` on PicoRuby comes from picoruby-bundler, which writes CRuby's `RbConfig` at `bundle install`. Files here that require `rbconfig`, such as `etc.rb` and `picoruby_polyfill/stdlib_on_builtin.rb`, use that one.
 

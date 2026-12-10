@@ -12,9 +12,11 @@ end
 
 module StdlibOnBuiltin
   NAMES = %w[time]
+  POLYFILLS = {"sqlite3" => %w[picoruby_polyfill/sqlite3_core picoruby_polyfill/sqlite3_pragmas]}
   LOADED = {}
 
   def self.after_require(name, result)
+    POLYFILLS.fetch(name, []).each { |file| Kernel.__builtin_require(file) }
     return result unless NAMES.include?(name)
     return false if LOADED[name]
     LOADED[name] = true

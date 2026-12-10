@@ -22,7 +22,6 @@ require "picoruby_polyfill/enumerator"
 require "picoruby_polyfill/messages"
 require "picoruby_polyfill/env"
 require "picoruby_polyfill/io_wait"
-require "picoruby_polyfill/sqlite3" if defined?(SQLite3)
 require "picoruby_polyfill/private_initialize"
 require "thread"
 require "process_system"
