@@ -1,14 +1,17 @@
 module PicorubyPolyfillMessages
+  CLASS_OF = Kernel.instance_method(:class)
+  SINGLETON_METHODS_OF = Kernel.instance_method(:singleton_methods)
+
   def self.describe(object)
-    return "nil" if object.nil?
+    return "nil" if nil.equal?(object)
     return "true" if true.equal?(object)
     return "false" if false.equal?(object)
     return "main" if MAIN.equal?(object)
-    return "an instance of BasicObject" unless Object === object
     return "class #{object}" if Class === object
     return "module #{object}" if Module === object
-    return "#<#{object.class}:0x#{(object.__id__ * 8).to_s(16).rjust(16, "0")}>" unless object.singleton_methods.empty?
-    "an instance of #{object.class}"
+    real_class = CLASS_OF.bind_call(object)
+    return "#<#{real_class}:0x#{(object.__id__ * 8).to_s(16).rjust(16, "0")}>" unless SINGLETON_METHODS_OF.bind_call(object).empty?
+    "an instance of #{real_class}"
   end
 
   def self.defined_for?(object, name)
@@ -31,6 +34,22 @@ class BasicObject
     error.set_backtrace(::Kernel.caller)
     ::Kernel.raise error
   end
+end
+
+module Kernel
+  alias __sleep_without_check sleep
+
+  def sleep(*args)
+    interval = args[0]
+    if args.size == 1 && Numeric === interval && interval < 0
+      error = ArgumentError.new("time interval must not be negative")
+      error.set_backtrace(caller)
+      raise error
+    end
+    __sleep_without_check(*args)
+  end
+
+  module_function :sleep
 end
 
 class Hash

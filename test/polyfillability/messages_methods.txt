@@ -13,4 +13,4 @@ ArgumentError(Integer() with a null byte)
 TypeError(can't be coerced)
 ArgumentError(Integer() and Float() invalid value)
 ArgumentError(comparison failed)
-ArgumentError(sleep interval)
+Kernel#sleep

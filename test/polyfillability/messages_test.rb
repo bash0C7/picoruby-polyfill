@@ -56,6 +56,9 @@ end
 module MessageModule
 end
 
+class MessageBasicObjectSubclass < BasicObject
+end
+
 class MessageParent
 end
 
@@ -94,6 +97,8 @@ missing_case("BasicObject#method_missing on an object with a singleton method") 
 missing_case("BasicObject#method_missing on an anonymous instance") { Class.new.new.missing }
 missing_case("BasicObject#method_missing on an anonymous class") { Class.new.missing }
 missing_case("BasicObject#method_missing on a BasicObject") { BasicObject.new.missing }
+missing_case("BasicObject#method_missing on an instance of a BasicObject subclass") { MessageBasicObjectSubclass.new.missing }
+missing_case("BasicObject#method_missing on an instance of a BasicObject subclass with a singleton method") { object = MessageBasicObjectSubclass.new; def object.known; end; object.missing }
 missing_case("BasicObject#method_missing on a Struct instance") { Struct.new(:a).new(1).missing }
 missing_case("BasicObject#method_missing on an exception") { RuntimeError.new.missing }
 missing_case("BasicObject#method_missing on a class with to_s") { Class.new { def to_s; "custom"; end }.new.missing }
@@ -190,5 +195,25 @@ observe("Hash#fetch_values") { {a: 1, b: 2}.fetch_values(:a, :b) }
 observe("Hash#fetch_values with a missing key") { message_of { {a: 1}.fetch_values(:a, :b) } }
 observe("Hash#fetch_values with a block") { {a: 1}.fetch_values(:a, :b) { |key| key.to_s } }
 observe("Hash#fetch_values without keys") { {a: 1}.fetch_values }
+
+observe("Kernel#sleep with a negative Integer") { message_of { sleep(-1) } }
+observe("Kernel#sleep with a negative Float") { message_of { sleep(-0.5) } }
+observe("Kernel#sleep with a negative Rational") { message_of { sleep(Rational(-1, 2)) } }
+observe("Kernel#sleep with negative infinity") { message_of { sleep(-Float::INFINITY) } }
+observe("Kernel#sleep through Kernel") { message_of { Kernel.sleep(-1) } }
+observe("Kernel#sleep through send") { message_of { Object.new.send(:sleep, -1) } }
+observe("Kernel#sleep with too many arguments") { message_of { sleep(1, 2) } }
+observe("Kernel#sleep with zero") { sleep(0) }
+observe("Kernel#sleep with negative zero") { sleep(-0.0) }
+observe("Kernel#sleep with a short Float") { sleep(0.01) }
+observe("Kernel#sleep with a short Rational") { sleep(Rational(1, 100)) }
+observe("Kernel#sleep arity") { [method(:sleep).arity, method(:sleep).owner] }
+observe("Kernel#sleep keeps the call site") do
+  begin
+    sleep(-1)
+  rescue ArgumentError => e
+    e.backtrace.first[/[^\/]+:\d+/]
+  end
+end
 
 check_finish
