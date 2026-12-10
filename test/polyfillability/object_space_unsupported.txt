@@ -1,0 +1,4 @@
+ObjectSpace._id2ref(Symbol): mruby's object_id of a Symbol is its table index XORed with a type tag and that of an Integer is its value XORed with another (src/etc.c mrb_obj_id), so a Symbol's id is also some Integer's id and _id2ref answers the Integer
+ObjectSpace._id2ref(Float): mruby's object_id of a Float is a hash of its bits (src/etc.c mrb_float_id), which cannot be turned back into the Float
+ObjectSpace._id2ref(Integer 2, 5 and 6): mruby's object_id of nil, true and false is 4, 3 and 0 and of the Integers 2, 5 and 6 the same numbers (src/etc.c mrb_obj_id), so those three Integers read back as nil, true and false
+ObjectSpace._id2ref(recycled object): mruby's object_id is the object's address and nothing records which addresses once held an object, so an id whose object was collected raises "is not an id value" where CRuby raises "is a recycled object"

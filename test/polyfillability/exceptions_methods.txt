@@ -206,3 +206,12 @@ ThreadError
 TypeError
 UncaughtThrowError
 ZeroDivisionError
+Exception#==
+Exception#==(default message)
+Exception#message
+Exception#inspect
+Exception#detailed_message
+Exception#full_message
+Exception.to_tty?
+KeyError#receiver
+KeyError#key

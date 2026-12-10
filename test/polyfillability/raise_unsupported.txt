@@ -1,0 +1,1 @@
+Exception#set_backtrace(nil): mruby keeps a backtrace in a field that set_backtrace (src/error.c) replaces only with an Array, so nil cannot clear a backtrace that is already set

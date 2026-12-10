@@ -36,6 +36,16 @@ rescue Exception => e
   end
 end
 
+def observe(label)
+  result = begin
+    yield.inspect
+  rescue Exception => e
+    "raised #{e.class}: #{e.message}"
+  end
+  puts "ok #{label}"
+  puts "  #{result}"
+end
+
 def check_finish
   exit($check_failures == 0 ? 0 : 1)
 end

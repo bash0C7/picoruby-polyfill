@@ -13,6 +13,46 @@ module Encoding
     @name_list.dup
   end
 
+  def self.default_external
+    @default_external || UTF_8
+  end
+
+  def self.default_internal
+    @default_internal
+  end
+
+  def self.default_external=(encoding)
+    raise ArgumentError, "default external can not be nil" if encoding.nil?
+    found = __encoding_from(encoding)
+    raise ArgumentError, "default external can not be nil" if found.nil?
+    @default_external = found
+  end
+
+  def self.default_internal=(encoding)
+    @default_internal = encoding.nil? ? nil : __encoding_from(encoding)
+  end
+
+  def self.__encoding_from(value)
+    unless String === value
+      unless value.respond_to?(:to_str)
+        name = if value.nil?
+          "nil"
+        elsif true.equal?(value)
+          "true"
+        elsif false.equal?(value)
+          "false"
+        else
+          value.class
+        end
+        raise TypeError, "no implicit conversion of #{name} into String"
+      end
+      value = value.to_str
+    end
+    find(value)
+  end
+
+  private_class_method :__encoding_from
+
   def self.locale_charmap
     UTF_8
   end
@@ -20,7 +60,8 @@ module Encoding
   def self.find(name)
     key = name.to_s
     lowered = key.downcase
-    return default_external if lowered == "locale" || lowered == "external" || lowered == "filesystem"
+    return locale_charmap if lowered == "locale"
+    return default_external if lowered == "external" || lowered == "filesystem"
     return default_internal if lowered == "internal"
     i = 0
     while i < @list.size

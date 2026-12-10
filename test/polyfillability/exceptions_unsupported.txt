@@ -1,2 +1,3 @@
 LoadError: CRuby's LoadError < ScriptError but PicoRuby's VM defines it < StandardError, and Ruby cannot change a class's superclass, so rescue StandardError catches it and rescue ScriptError misses it
 NoMatchingPatternKeyError.raised_by_case_in: PicoRuby's VM raises NoMatchingPatternError ("pattern not matched") for `case {a: 1}; in {b:}; end` and `{a: 1} => {b:}` where CRuby raises NoMatchingPatternKeyError with #matchee and #key; the polyfill class exists but the VM never raises it
+Exception#==(default message): mruby's Exception#to_s returns the class name when the message is nil (src/error.c), so an exception built without a message cannot be told from one built with the class name, which CRuby's Exception#== tells apart

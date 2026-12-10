@@ -28,6 +28,88 @@ check("Encoding.default_internal=", ["UTF-8", nil]) do
   [set, Encoding.default_internal]
 end
 
+check("Encoding.default_external= with names the transcoder does not know", ["Windows-31J", "Windows-31J", "Shift_JIS", "EUC-JP", "ISO-8859-1", "ASCII-8BIT", "UTF-16LE", "UTF-8"]) do
+  names = ["Windows-31J", "SJIS", "shift_jis", "EUC-JP", "ISO-8859-1", "binary", "UTF-16LE", "utf-8"].map do |name|
+    Encoding.default_external = name
+    Encoding.default_external.name
+  end
+  Encoding.default_external = "UTF-8"
+  names
+end
+check("Encoding.default_external= with an Encoding", ["Windows-31J", true]) do
+  Encoding.default_external = Encoding::Windows_31J
+  result = [Encoding.default_external.name, Encoding.default_external == Encoding::Windows_31J]
+  Encoding.default_external = "UTF-8"
+  result
+end
+check("Encoding.default_external= with an object that has #to_str", "EUC-JP") do
+  holder = Object.new
+  holder.define_singleton_method(:to_str) { "EUC-JP" }
+  Encoding.default_external = holder
+  name = Encoding.default_external.name
+  Encoding.default_external = "UTF-8"
+  name
+end
+check("Encoding.default_external= with locale", ["UTF-8", "UTF-8"]) do
+  Encoding.default_external = "EUC-JP"
+  Encoding.default_external = "locale"
+  result = [Encoding.default_external.name, Encoding.find("locale").name]
+  Encoding.default_external = "UTF-8"
+  result
+end
+check_raises("Encoding.default_external= with nil", ArgumentError, "default external can not be nil") { Encoding.default_external = nil }
+check_raises("Encoding.default_external= with an unknown name", ArgumentError, "unknown encoding name - nonesuch") { Encoding.default_external = "nonesuch" }
+check_raises("Encoding.default_external= with an Integer", TypeError, "no implicit conversion of Integer into String") { Encoding.default_external = 1 }
+check_raises("Encoding.default_external= with a Symbol", TypeError, "no implicit conversion of Symbol into String") { Encoding.default_external = :utf_8 }
+check("Encoding.default_external= leaves the value after a failure", "UTF-8") do
+  begin
+    Encoding.default_external = "nonesuch"
+  rescue ArgumentError
+    nil
+  end
+  Encoding.default_external.name
+end
+check("Encoding.find external follows default_external=", ["EUC-JP", "UTF-8"]) do
+  Encoding.default_external = "EUC-JP"
+  result = [Encoding.find("external").name, Encoding.find("locale").name]
+  Encoding.default_external = "UTF-8"
+  result
+end
+check("Encoding.default_internal= with names the transcoder does not know", ["Windows-31J", "EUC-JP", "ISO-8859-1", "ASCII-8BIT", "UTF-8"]) do
+  names = ["Windows-31J", "EUC-JP", "ISO-8859-1", "binary", "UTF-8"].map do |name|
+    Encoding.default_internal = name
+    Encoding.default_internal.name
+  end
+  Encoding.default_internal = nil
+  names
+end
+check("Encoding.default_internal= with nil", nil) do
+  Encoding.default_internal = "EUC-JP"
+  Encoding.default_internal = nil
+  Encoding.default_internal
+end
+check("Encoding.default_internal= with an Encoding", ["Windows-31J", true]) do
+  Encoding.default_internal = Encoding::Windows_31J
+  result = [Encoding.default_internal.name, Encoding.default_internal == Encoding::Windows_31J]
+  Encoding.default_internal = nil
+  result
+end
+check("Encoding.default_internal= with external", "UTF-8") do
+  Encoding.default_internal = "external"
+  name = Encoding.default_internal.name
+  Encoding.default_internal = nil
+  name
+end
+check_raises("Encoding.default_internal= with an unknown name", ArgumentError, "unknown encoding name - nonesuch") { Encoding.default_internal = "nonesuch" }
+check_raises("Encoding.default_internal= with an Integer", TypeError, "no implicit conversion of Integer into String") { Encoding.default_internal = 1 }
+check_raises("Encoding.default_internal= with false", TypeError, "no implicit conversion of false into String") { Encoding.default_internal = false }
+check("Encoding.find internal follows default_internal=", ["EUC-JP", nil]) do
+  Encoding.default_internal = "EUC-JP"
+  first = Encoding.find("internal").name
+  Encoding.default_internal = nil
+  [first, Encoding.find("internal")]
+end
+
 check("Encoding.find by name", ["UTF-8", "UTF-8", "Windows-1252", "ASCII-8BIT", "US-ASCII"]) do
   ["utf-8", "UTF-8", "windows-1252", "binary", "ascii"].map { |n| Encoding.find(n).name }
 end

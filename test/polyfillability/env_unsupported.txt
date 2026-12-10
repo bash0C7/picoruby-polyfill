@@ -1,0 +1,1 @@
+Marshal.dump(ENV): PicoRuby's Marshal.dump writes an object that has singleton methods as a plain Object where CRuby raises TypeError (singleton can't be dumped), and it reads marshal_dump only when public, which would add a public method to ENV that CRuby's ENV does not have

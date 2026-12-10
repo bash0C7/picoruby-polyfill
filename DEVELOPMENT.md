@@ -43,7 +43,7 @@ A test consists of the following files. Adding `<name>` to `NAMES` in `test/poly
 
 | File | Contents |
 | --- | --- |
-| `<name>_test.rb` | After `require_relative "check"`, a series of `check(label, expected) { ... }` and `check_raises(label, klass, message)`, ending with `check_finish`. Prints `ok <label>` on a match and `NG <label>: ...` otherwise |
+| `<name>_test.rb` | After `require_relative "check"`, a series of `check(label, expected) { ... }`, `check_raises(label, klass, message)` and `observe(label) { ... }`, ending with `check_finish`. `check` and `check_raises` print `ok <label>` on a match and `NG <label>: ...` otherwise. `observe` prints `ok <label>` and, on the next line, the block's value or the exception it raised, so the comparison of the two outputs checks the value |
 | `<name>_methods.txt` | The names of the methods and classes checked, one per line. CRuby's output needs an `ok` line whose label starts with that name as its first word. A list of a CRuby library's API is written by `dump_methods.rb`; a list of the behaviors one fix changes is written with its test |
 | `<name>_unsupported.txt` | Names from `<name>_methods.txt` that PicoRuby cannot match, as `<name>: <reason>`. These names need no `ok` line |
 

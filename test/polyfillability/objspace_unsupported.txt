@@ -1,0 +1,25 @@
+ObjectSpace.dump: CRuby writes its heap as JSON through objspace.c; mruby has no heap-dump API, so the method exists and raises NotImplementedError
+ObjectSpace.dump_all: CRuby writes its heap as JSON through objspace.c; mruby has no heap-dump API, so the method exists and raises NotImplementedError
+ObjectSpace.dump_shapes: CRuby writes its heap as JSON through objspace.c; mruby has no heap-dump API, so the method exists and raises NotImplementedError
+ObjectSpace.memsize_of: CRuby's objspace.c measures the sizes and kinds of its own heap slots; mruby exposes no per-object size or per-kind count to Ruby, so the method is left undefined
+ObjectSpace.memsize_of_all: CRuby's objspace.c measures the sizes and kinds of its own heap slots; mruby exposes no per-object size or per-kind count to Ruby, so the method is left undefined
+ObjectSpace.count_objects_size: CRuby's objspace.c measures the sizes and kinds of its own heap slots; mruby exposes no per-object size or per-kind count to Ruby, so the method is left undefined
+ObjectSpace.count_symbols: CRuby's objspace.c measures the sizes and kinds of its own heap slots; mruby exposes no per-object size or per-kind count to Ruby, so the method is left undefined
+ObjectSpace.count_nodes: CRuby's objspace.c measures the sizes and kinds of its own heap slots; mruby exposes no per-object size or per-kind count to Ruby, so the method is left undefined
+ObjectSpace.count_tdata_objects: CRuby's objspace.c measures the sizes and kinds of its own heap slots; mruby exposes no per-object size or per-kind count to Ruby, so the method is left undefined
+ObjectSpace.count_imemo_objects: CRuby's objspace.c measures the sizes and kinds of its own heap slots; mruby exposes no per-object size or per-kind count to Ruby, so the method is left undefined
+ObjectSpace.reachable_objects_from: walks CRuby's GC mark graph; mruby has no API that lists the objects an object references, so the method is left undefined
+ObjectSpace.reachable_objects_from_root: walks CRuby's GC mark graph; mruby has no API that lists the objects an object references, so the method is left undefined
+ObjectSpace.internal_class_of: returns CRuby's hidden internal classes; mruby has none to return, so the method is left undefined
+ObjectSpace.internal_super_of: returns CRuby's hidden internal classes; mruby has none to return, so the method is left undefined
+ObjectSpace.trace_object_allocations: records allocation sites through CRuby's allocation tracepoint; mruby has no allocation hook reachable from Ruby, so the method is left undefined
+ObjectSpace.trace_object_allocations_start: records allocation sites through CRuby's allocation tracepoint; mruby has no allocation hook reachable from Ruby, so the method is left undefined
+ObjectSpace.trace_object_allocations_stop: records allocation sites through CRuby's allocation tracepoint; mruby has no allocation hook reachable from Ruby, so the method is left undefined
+ObjectSpace.trace_object_allocations_clear: records allocation sites through CRuby's allocation tracepoint; mruby has no allocation hook reachable from Ruby, so the method is left undefined
+ObjectSpace.trace_object_allocations_debug_start: records allocation sites through CRuby's allocation tracepoint; mruby has no allocation hook reachable from Ruby, so the method is left undefined
+ObjectSpace.allocation_class_path: records allocation sites through CRuby's allocation tracepoint; mruby has no allocation hook reachable from Ruby, so the method is left undefined
+ObjectSpace.allocation_generation: records allocation sites through CRuby's allocation tracepoint; mruby has no allocation hook reachable from Ruby, so the method is left undefined
+ObjectSpace.allocation_method_id: records allocation sites through CRuby's allocation tracepoint; mruby has no allocation hook reachable from Ruby, so the method is left undefined
+ObjectSpace.allocation_sourcefile: records allocation sites through CRuby's allocation tracepoint; mruby has no allocation hook reachable from Ruby, so the method is left undefined
+ObjectSpace.allocation_sourceline: records allocation sites through CRuby's allocation tracepoint; mruby has no allocation hook reachable from Ruby, so the method is left undefined
+ObjectSpace::InternalObjectWrapper: wraps the internal objects CRuby's reachable_objects_from and internal_class_of return, which PicoRuby cannot return, so the class is left undefined

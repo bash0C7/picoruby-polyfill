@@ -1,0 +1,6 @@
+Kernel#raise
+Kernel#fail
+Kernel.raise
+Kernel.fail
+Exception#set_backtrace
+Exception#set_backtrace(nil)

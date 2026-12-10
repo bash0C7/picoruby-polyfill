@@ -1,0 +1,8 @@
+Errno::EACCES
+Errno::EINVAL.new
+Errno::ENOENT.new
+Errno::EWOULDBLOCK.new
+IO::EAGAINWaitReadable.new
+SystemCallError
+SystemCallError.new
+Errno::NOERROR.new

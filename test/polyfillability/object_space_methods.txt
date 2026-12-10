@@ -1,0 +1,6 @@
+ObjectSpace.garbage_collect
+ObjectSpace._id2ref
+ObjectSpace._id2ref(Symbol)
+ObjectSpace._id2ref(Float)
+ObjectSpace._id2ref(Integer 2, 5 and 6)
+ObjectSpace._id2ref(recycled object)

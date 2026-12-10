@@ -1,0 +1,1 @@
+Errno::NOERROR.new: mruby-errno has no table entry for errno 0 (src/errno.c), so the message of Errno::NOERROR.new is "Unknown error: 0" where CRuby gives what strerror(0) says, "Undefined error: 0" on macOS

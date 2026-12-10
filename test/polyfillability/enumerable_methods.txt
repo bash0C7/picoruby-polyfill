@@ -1,0 +1,11 @@
+Enumerable#chain
+Enumerable#compact
+Enumerable#slice_when
+Enumerable#slice_before
+Enumerable#slice_after
+Enumerator#+
+Enumerator::Chain
+Enumerator::Chain.new
+Enumerator::Chain#each
+Enumerator::Chain#size
+Enumerator::Chain#inspect

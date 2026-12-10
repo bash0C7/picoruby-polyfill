@@ -1,0 +1,1 @@
+ARGF.inplace_mode=: in-place editing rewrites each file through a second output stream that ARGF.puts and ARGF.write then reach, which needs File#rename of an open file and a write stream swapped under $stdout, and PicoRuby's File offers neither, so the method is left undefined and ARGF.inplace_mode answers nil
