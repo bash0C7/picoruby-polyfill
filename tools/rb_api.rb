@@ -1,7 +1,7 @@
 require "prism"
 
 class Collector < Prism::Visitor
-  attr_reader :defs, :calls
+  attr_reader :defs, :calls, :gvars, :consts
 
   def initialize(path)
     @path = path
@@ -9,6 +9,20 @@ class Collector < Prism::Visitor
     @singleton = false
     @defs = []
     @calls = []
+    @gvars = []
+    @consts = []
+  end
+
+  def visit_constant_path_node(node)
+    @consts << [node.slice, node.location.start_line]
+    super
+  end
+
+  %i[read write operator_write and_write or_write target].each do |kind|
+    define_method(:"visit_global_variable_#{kind}_node") do |node|
+      @gvars << [node.name.to_s, kind.to_s, node.location.start_line]
+      super(node)
+    end
   end
 
   def visit_class_node(node)
@@ -24,6 +38,11 @@ class Collector < Prism::Visitor
     @singleton = true
     super
     @singleton = was
+  end
+
+  def visit_alias_global_variable_node(node)
+    @gvars << [node.new_name.slice, "alias #{node.old_name.slice}", node.location.start_line]
+    super
   end
 
   def visit_def_node(node)
@@ -72,6 +91,7 @@ if (i = rest.index("--"))
   rest = rest[0...i]
 end
 
+rest = rest.flat_map { |path| File.directory?(path) ? Dir.glob(File.join(path, "**", "*.rb")).sort : [path] }
 rest.each do |path|
   collector = Collector.new(path)
   Prism.parse_file(path).value.accept(collector)
@@ -85,5 +105,15 @@ rest.each do |path|
     end
   when "call-names"
     collector.calls.each { |name, _, _, _| puts name }
+  when "gvars"
+    collector.gvars.each do |name, kind, line|
+      next unless names.empty? || names.include?(name)
+      puts "#{name}\t#{kind}\t#{path}:#{line}"
+    end
+  when "consts"
+    collector.consts.each do |name, line|
+      next unless names.empty? || names.any? { |prefix| name.start_with?(prefix) }
+      puts "#{name}\t#{path}:#{line}"
+    end
   end
 end

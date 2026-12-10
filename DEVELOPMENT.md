@@ -57,3 +57,13 @@ Values that vary by OS or machine are printed rather than written as expected va
 | --- | --- |
 | `tools/check_no_comments.rb <file>...` | Prints the comment lines in the given Ruby files and exits 1 if there are any |
 | `tools/gen_sha512_constants.rb` | Generates `picoruby/lib/digest/sha512_constants.rb` |
+| `tools/rb_api.rb defs\|calls\|call-names\|gvars\|consts <file-or-dir>... [-- <name>...]` | Lists, with Prism, the methods a Ruby file defines, the calls it makes, the global variables it reads, writes and aliases, or the qualified constants it names, limited to the names after `--` (for `consts`, the names that start with one of them). A directory stands for every `.rb` file under it |
+| `tools/c_func.rb list\|func\|decls\|calls\|assign\|macro\|preproc <file> [<name>]` | Reads C source with tree-sitter: lists functions, prints one function, or lists declarations, calls, assignments, macros or preprocessor branches. `TREE_SITTER_C` names the grammar library |
+| `tools/api_gap.rb <cruby-api> <picoruby-api> <source>...` | For each method name in CRuby's API list that the sources call, prints whether PicoRuby's list has it too, CRuby's owners, and the number of calls with the first one |
+| `tools/native_gems.rb <app>...` | Lists the gems in each app's `Gemfile.lock` that have C extensions or a platform |
+| `tools/sqlite3_api_dump.rb` | Prints the API of the sqlite3 gem's `Database`, `Statement` and `ResultSet` |
+| `tools/sqlite_virtual_tables.rb <config.json>` | Opens each database the JSON config names with the `sqlite3` command in read-only mode and counts its virtual tables by module |
+| `tools/project_survey.rb <repo>...` | Clones each repository (`<owner>/<name>`, or `<name>` under bash0C7) into `tmp/projects`, adds the two lines to its `Gemfile`, and runs `SURVEY_COMMAND` (default: `Bundler.require`) on CRuby and PicoRuby. Writes `tmp/projects/<name>[-<command>].log` |
+| `tools/testunit_faults.rb <log> [<marker>]` | Groups the failures, errors and omissions in test-unit output by cause. With a marker, reads the section of the log from that line to the next line starting with `-- ` |
+
+The tools that read code structure use `tools/Gemfile`: `BUNDLE_GEMFILE=tools/Gemfile bundle exec ruby tools/<tool>`.

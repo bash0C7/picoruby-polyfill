@@ -28,14 +28,15 @@ def run(argv, chdir:, env: {})
   [out, status]
 end
 
-def checkout(name)
-  dir = File.join(WORK, name)
+def checkout(repo)
+  repo = "bash0C7/#{repo}" unless repo.include?("/")
+  dir = File.join(WORK, File.basename(repo))
   if File.directory?(dir)
     run(["git", "fetch", "origin"], chdir: dir)
     run(["git", "reset", "--hard", "origin/HEAD"], chdir: dir)
     run(["git", "clean", "-fdx"], chdir: dir)
   else
-    run(["gh", "repo", "clone", "bash0C7/#{name}", dir], chdir: WORK)
+    run(["gh", "repo", "clone", repo, dir], chdir: WORK)
   end
   dir
 end
@@ -64,11 +65,12 @@ Dir.mkdir(WORK) unless File.directory?(WORK)
 File.write(PROBE, "require \"bundler/setup\"\nBundler.require\nputs \"Bundler.require done\"\n$stdout.flush\nexit!(0)\n")
 
 summary = []
-ARGV.each do |name|
-  dir = checkout(name)
+ARGV.each do |repo|
+  name = File.basename(repo)
+  dir = checkout(repo)
   checkout_siblings(dir)
   add_picoruby_lines(dir)
-  log = File.join(WORK, "#{name}#{COMMAND ? '-' + COMMAND.join('-') : ''}.log")
+  log = File.join(WORK, "#{name}#{COMMAND ? '-' + COMMAND.join('-').tr('/', '_') : ''}.log")
   first_out, first_status = run(["bundle", "install"], chdir: dir)
   second_out, second_status = run(["bundle", "install"], chdir: dir)
   install_out = "#{first_out}\n-- second bundle install (#{second_status})\n#{second_out}"
