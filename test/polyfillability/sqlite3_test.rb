@@ -291,6 +291,36 @@ check("SQLite3::Statement#remainder", [" select 2", "", "  ", "\n"]) do
     db.prepare("-- c\nselect 1 ;\n").remainder
   ]
 end
+check("SQLite3::Database#execute_batch", [[2], [1], nil, nil, [4, 5], [6]]) do
+  db = sample
+  [
+    db.execute_batch("select 1; select 2"),
+    db.execute_batch("select 1; -- c"),
+    db.execute_batch(""),
+    db.execute_batch("-- c"),
+    db.execute_batch("select 4, 5"),
+    db.execute_batch("select 6".freeze)
+  ]
+end
+check("SQLite3::Database#execute_batch(bind_vars)", [7, 8, 8, nil, 5, 9]) do
+  db = SQLite3::Database.new(":memory:")
+  db.execute("create table e (a)")
+  db.execute_batch("insert into e values (?)", [7])
+  db.execute_batch("insert into e values (?); insert into e values (?)", [8])
+  db.execute_batch("insert into e values (?)", [1, 2])
+  db.execute_batch("insert into e values (5)", [1])
+  db.execute_batch("insert into e values (:v)", {v: 9})
+  db.execute("select a from e").flatten
+end
+check("SQLite3::Statement.new(closed-database)", [ArgumentError, "prepare called on a closed database"]) do
+  db = SQLite3::Database.new(":memory:")
+  db.close
+  begin
+    db.execute_batch("select 1")
+  rescue ArgumentError => e
+    [e.class, e.message]
+  end
+end
 check("SQLite3::Statement.new(non-String)", [[NoMethodError, "undefined method 'encode' for an instance of Symbol"], [NoMethodError, "undefined method 'encoding' for an instance of Integer"], [["a"]]]) do
   db = sample
   [:select, 1].map do |sql|

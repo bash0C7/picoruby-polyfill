@@ -162,6 +162,7 @@ class SQLite3
     class << self
       prepend(Module.new do
         def new(db, sql)
+          raise ArgumentError, "prepare called on a closed database" if db.closed?
           sql = sql.encode(Encoding::UTF_8) if sql && sql.encoding != Encoding::UTF_8
           statement = super(db, sql)
           statement.instance_variable_set(:@given_sql, sql)
@@ -352,6 +353,34 @@ class SQLite3
         end
       end
     end
+
+    def execute_batch(sql, bind_vars = [])
+      sql = sql.strip
+      result = nil
+      until sql.empty?
+        prepare(sql) do |statement|
+          unless statement.closed?
+            statement.bind_params(bind_vars) if bind_vars.length == __parameter_count(statement)
+            result = statement.step
+          end
+          sql = statement.remainder.strip
+        end
+      end
+      result
+    end
+
+    def __parameter_count(statement)
+      return statement.bind_parameter_count if statement.respond_to?(:bind_parameter_count)
+      count = 0
+      loop do
+        statement.bind_param(count + 1, nil)
+        count += 1
+      end
+    rescue SQLite3::Exception => e
+      raise unless e.message == "column index out of range"
+      count
+    end
+    private :__parameter_count
 
     def execute2(sql, *bind_vars)
       prepare(sql) do |statement|
