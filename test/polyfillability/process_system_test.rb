@@ -65,4 +65,99 @@ check("IO.popen sets $? from an array command", 3) do
   $?.exitstatus
 end
 
+probe_dir = File.join(Dir.pwd, "process_system_probe_dir")
+Dir.mkdir(probe_dir) unless Dir.exist?(probe_dir)
+Dir.mkdir(File.join(probe_dir, "directory")) unless Dir.exist?(File.join(probe_dir, "directory"))
+Dir.mkdir(File.join(probe_dir, "bin")) unless Dir.exist?(File.join(probe_dir, "bin"))
+File.write(File.join(probe_dir, "plain_file"), "")
+File.chmod(0644, File.join(probe_dir, "plain_file"))
+File.write(File.join(probe_dir, "bin", "plain_in_path"), "")
+File.chmod(0644, File.join(probe_dir, "bin", "plain_in_path"))
+saved_path = ENV["PATH"]
+ENV["PATH"] = "#{File.join(probe_dir, "bin")}:#{saved_path}"
+
+def failure_of
+  yield
+  "no error"
+rescue SystemCallError, ArgumentError, IOError => e
+  "#{e.class}: #{e.message.gsub(Dir.pwd, "DIR")}"
+end
+
+Dir.chdir(probe_dir) do
+  absolute = File.join(probe_dir, "plain_file")
+  observe("IO.popen with a relative path to a file that is not executable") { failure_of { IO.popen("./plain_file") { |io| io.read } } }
+  observe("IO.popen with an absolute path to a file that is not executable") { failure_of { IO.popen(absolute) { |io| io.read } } }
+  observe("IO.popen with a directory") { failure_of { IO.popen("./directory") { |io| io.read } } }
+  observe("IO.popen with an absolute path to a directory") { failure_of { IO.popen(File.join(probe_dir, "directory")) { |io| io.read } } }
+  observe("IO.popen with a file that is not executable found through PATH") { failure_of { IO.popen("plain_in_path") { |io| io.read } } }
+  observe("IO.popen with a missing relative path") { failure_of { IO.popen("./nonesuch_for_the_probe") { |io| io.read } } }
+  observe("IO.popen with a file that is not executable and arguments") { failure_of { IO.popen("./plain_file a b") { |io| io.read } } }
+  observe("IO.popen with an empty string") { failure_of { IO.popen("") { |io| io.read } } }
+  observe("IO.popen with a blank string") { failure_of { IO.popen("  ") { |io| io.read } } }
+  observe("IO.popen with an environment and an empty string") { failure_of { IO.popen({ "PROBE_VAR" => "x" }, "") { |io| io.read } } }
+  observe("IO.popen with an environment and a file that is not executable") { failure_of { IO.popen({ "PROBE_VAR" => "x" }, "./plain_file") { |io| io.read } } }
+  observe("IO.popen with an array whose program is a file that is not executable") { failure_of { IO.popen(["./plain_file"]) { |io| io.read } } }
+  observe("IO.popen with an array whose program is an absolute path to a file that is not executable") { failure_of { IO.popen([absolute]) { |io| io.read } } }
+  observe("IO.popen with an array whose program is a directory") { failure_of { IO.popen(["./directory"]) { |io| io.read } } }
+  observe("IO.popen with an array whose program is not executable and found through PATH") { failure_of { IO.popen(["plain_in_path"]) { |io| io.read } } }
+  observe("IO.popen with an array whose program is an empty string") { failure_of { IO.popen([""]) { |io| io.read } } }
+  observe("IO.popen with an empty array") { failure_of { IO.popen([]) { |io| io.read } } }
+  observe("IO.popen with an environment inside the array and a file that is not executable") { failure_of { IO.popen([{ "PROBE_VAR" => "x" }, "./plain_file"]) { |io| io.read } } }
+  observe("IO.popen with an array and a missing program") { failure_of { IO.popen(["nonesuch_for_the_probe"]) { |io| io.read } } }
+
+  observe("Kernel#` with a relative path to a file that is not executable") { failure_of { `./plain_file` } }
+  observe("Kernel#` with an absolute path to a file that is not executable") { failure_of { `#{absolute}` } }
+  observe("Kernel#` with a directory") { failure_of { `./directory` } }
+  observe("Kernel#` with a file that is not executable found through PATH") { failure_of { `plain_in_path` } }
+  observe("Kernel#` with an empty string") { failure_of { `` } }
+  observe("Kernel#` with a blank string") { failure_of { `  ` } }
+  observe("Kernel#` with a missing program") { failure_of { `nonesuch_for_the_probe` } }
+
+  observe("Kernel#system with a relative path to a file that is not executable") { system("./plain_file") }
+  observe("Kernel#system with an absolute path to a file that is not executable") { system(absolute) }
+  observe("Kernel#system with a directory") { system("./directory") }
+  observe("Kernel#system with a file that is not executable found through PATH") { system("plain_in_path") }
+  observe("Kernel#system with an empty string") { system("") }
+  observe("Kernel#system with a blank string") { system("  ") }
+  observe("Kernel#system with a file that is not executable and arguments") { system("./plain_file", "a") }
+  observe("Kernel#system with a directory and arguments") { system("./directory", "a") }
+  observe("Kernel#system with a file that is not executable found through PATH and arguments") { system("plain_in_path", "a") }
+  observe("Kernel#system with an empty string and arguments") { system("", "a") }
+  observe("Kernel#system with a missing program and arguments") { system("nonesuch_for_the_probe", "a") }
+  observe("Kernel#system with an array and a file that is not executable") { system(["./plain_file", "argv0"]) }
+  observe("Kernel#system with an environment and a file that is not executable") { system({ "PROBE_VAR" => "x" }, "./plain_file") }
+  observe("Kernel#system with exception: true and a file that is not executable") { failure_of { system("./plain_file", exception: true) } }
+  observe("Kernel#system with exception: true and a directory") { failure_of { system("./directory", exception: true) } }
+  observe("Kernel#system with exception: true and an empty string") { failure_of { system("", exception: true) } }
+  observe("Kernel#system with exception: true and a missing program") { failure_of { system("nonesuch_for_the_probe", exception: true) } }
+  observe("Kernel#system with exception: true and a file that is not executable and arguments") { failure_of { system("./plain_file", "a", exception: true) } }
+  observe("Kernel#system sets $? to 127 for a file that is not executable") do
+    system("true")
+    system("./plain_file")
+    $?.exitstatus
+  end
+  observe("Kernel#system sets $? to 127 for an empty string") do
+    system("true")
+    system("")
+    $?.exitstatus
+  end
+  observe("IO.popen sets $? to 127 for a file that is not executable") do
+    system("true")
+    failure_of { IO.popen("./plain_file") { |io| io.read } }
+    $?.exitstatus
+  end
+  observe("Kernel#` sets $? to 127 for a missing program") do
+    system("true")
+    failure_of { `nonesuch_for_the_probe` }
+    $?.exitstatus
+  end
+end
+
+ENV["PATH"] = saved_path
+File.delete(File.join(probe_dir, "plain_file"))
+File.delete(File.join(probe_dir, "bin", "plain_in_path"))
+Dir.rmdir(File.join(probe_dir, "bin"))
+Dir.rmdir(File.join(probe_dir, "directory"))
+Dir.rmdir(probe_dir)
+
 check_finish

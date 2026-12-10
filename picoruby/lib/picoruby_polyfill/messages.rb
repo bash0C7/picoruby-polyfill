@@ -10,13 +10,24 @@ module PicorubyPolyfillMessages
     return "#<#{object.class}:0x#{(object.__id__ * 8).to_s(16).rjust(16, "0")}>" unless object.singleton_methods.empty?
     "an instance of #{object.class}"
   end
+
+  def self.defined_for?(object, name)
+    klass = begin
+      class << object; self; end
+    rescue ::TypeError
+      object.class
+    end
+    klass.method_defined?(name) || klass.private_method_defined?(name) || klass.protected_method_defined?(name)
+  end
 end
 
 PicorubyPolyfillMessages.const_set(:MAIN, self)
 
 class BasicObject
   private def method_missing(name, *args, &block)
-    error = ::NoMethodError.new("undefined method '#{name}' for #{::PicorubyPolyfillMessages.describe(self)}", name, args, receiver: self)
+    description = ::PicorubyPolyfillMessages.describe(self)
+    text = ::PicorubyPolyfillMessages.defined_for?(self, name) ? "super: no superclass method '#{name}' for #{description}" : "undefined method '#{name}' for #{description}"
+    error = ::NoMethodError.new(text, name, args, receiver: self)
     error.set_backtrace(::Kernel.caller)
     ::Kernel.raise error
   end

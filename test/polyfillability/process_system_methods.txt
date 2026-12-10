@@ -1,2 +1,3 @@
 Kernel#system
 IO.popen
+Kernel#`

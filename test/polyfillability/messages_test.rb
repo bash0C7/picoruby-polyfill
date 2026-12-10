@@ -9,6 +9,50 @@ class MessageSubject
   end
 end
 
+class MessageSubject
+  def go_super
+    super
+  end
+
+  def go_super_with_arguments(a, b)
+    super(a, b)
+  end
+
+  def go_missing
+    missing_inside()
+  end
+
+  private def private_super
+    super
+  end
+
+  protected def protected_super
+    super
+  end
+
+  def call_private_super
+    private_super
+  end
+
+  def call_protected_super
+    protected_super
+  end
+
+  def self.class_super
+    super
+  end
+end
+
+module MessageSuperModule
+  def module_super
+    super
+  end
+end
+
+class MessageSuperIncluder
+  include MessageSuperModule
+end
+
 module MessageModule
 end
 
@@ -84,6 +128,38 @@ end
 observe("BasicObject#method_missing with a block") do
   klass = Class.new { def method_missing(name, *args, &block); block ? block.call : super; end }
   klass.new.anything { :called }
+end
+
+missing_case("BasicObject#method_missing from a super call in an instance method") { MessageSubject.new.go_super }
+missing_case("BasicObject#method_missing from a super call with arguments") { MessageSubject.new.go_super_with_arguments(1, 2) }
+missing_case("BasicObject#method_missing from a super call in a private method") { MessageSubject.new.call_private_super }
+missing_case("BasicObject#method_missing from a super call in a protected method") { MessageSubject.new.call_protected_super }
+missing_case("BasicObject#method_missing from a super call in a singleton method") { object = MessageSubject.new; def object.single; super; end; object.single }
+missing_case("BasicObject#method_missing from a super call in a singleton method that overrides an instance method") { object = MessageSubject.new; def object.go_super; super; end; object.go_super }
+missing_case("BasicObject#method_missing from a super call in a singleton method of an Object") { object = Object.new; def object.single; super; end; object.single }
+missing_case("BasicObject#method_missing from a super call in a class method") { MessageSubject.class_super }
+missing_case("BasicObject#method_missing from a super call in a module method included in a class") { MessageSuperIncluder.new.module_super }
+missing_case("BasicObject#method_missing from a super call in an anonymous class") { Class.new { def anon; super; end }.new.anon }
+observe("BasicObject#method_missing from a super call through a user method_missing") do
+  klass = Class.new { def known; super; end; def method_missing(name, *args); super; end }
+  object = klass.new
+  [message_of { object.other }, message_of { object.known }]
+end
+missing_case("BasicObject#method_missing from a super call is not used for a missing method called inside a method") { MessageSubject.new.go_missing }
+observe("BasicObject#method_missing from a super call keeps the name, arguments and receiver") do
+  subject = MessageSubject.new
+  begin
+    subject.go_super_with_arguments(1, 2)
+  rescue NoMethodError => e
+    [e.name, e.args, e.receiver.equal?(subject)]
+  end
+end
+observe("BasicObject#method_missing from a super call keeps the call site") do
+  begin
+    MessageSubject.new.go_super
+  rescue NoMethodError => e
+    e.backtrace.first[/[^\/]+:\d+/]
+  end
 end
 
 observe("Hash#fetch") { {a: 1}.fetch(:a) }

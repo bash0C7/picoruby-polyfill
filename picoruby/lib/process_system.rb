@@ -13,9 +13,22 @@ module PicorubyPolyfillProcess
     end
   end
 
+  def self.failure_for(program)
+    return Errno::ENOENT if program.empty?
+    if program.include?("/")
+      return Errno::ENOENT unless File.exist?(program)
+      Errno::EACCES unless File.file?(program) && File.executable?(program)
+    else
+      Errno::ENOENT unless executable?(program)
+    end
+  end
+
   def self.check(program)
-    return if program.nil? || program.empty? || executable?(program)
-    error = Errno::ENOENT.new(program)
+    return if program.nil?
+    failure = failure_for(program)
+    return unless failure
+    `exit 127`
+    error = failure.new(program)
     error.set_backtrace(caller)
     raise error
   end
@@ -23,7 +36,7 @@ module PicorubyPolyfillProcess
   def self.check_string(command)
     return if command.each_char.any? { |character| SHELL_CHARACTERS.include?(character) }
     program = command.split(" ").first
-    check(program) unless SHELL_WORDS.include?(program)
+    check(program || "") unless SHELL_WORDS.include?(program)
   end
 end
 
@@ -33,7 +46,7 @@ module Kernel
   def system(*args)
     options = args.last.is_a?(Hash) ? args.pop : {}
     env = args.first.is_a?(Hash) ? args.shift : {}
-    command = args.size == 1 ? args[0] : args.map { |arg| __system_quote(arg) }.join(" ")
+    command = args.size == 1 && String === args[0] ? args[0] : args.map { |arg| __system_quote(Array === arg ? arg[0] : arg) }.join(" ")
     prefix = ""
     env.each { |name, value| prefix += "export #{name}=#{__system_quote(value)}; " }
     prefix = "cd #{__system_quote(options[:chdir])} && #{prefix}" if options[:chdir]
@@ -43,8 +56,14 @@ module Kernel
     redirects += " 2>&1" if options[:err] == [:child, :out]
     redirects += " >#{__system_quote(options[:out])}" if options[:out].is_a?(String)
     begin
+      program = Array === args.first ? args.first.first : args.first
+      if args.size == 1 && String === args.first
+        PicorubyPolyfillProcess.check_string(command)
+      elsif String === program
+        PicorubyPolyfillProcess.check(program)
+      end
       captured = `#{prefix}#{command}#{redirects}`
-    rescue Errno::ENOENT
+    rescue Errno::ENOENT, Errno::EACCES
       raise if options[:exception]
       return nil
     end
@@ -72,6 +91,7 @@ class IO
       env = args.first.is_a?(Hash) ? args.shift : {}
       command = args.shift
       if command.is_a?(Array)
+        raise ArgumentError, "wrong number of arguments (given 0, expected 1+)" if command.empty?
         command = command.dup
         env = env.merge(command.shift) if command.first.is_a?(Hash)
         PicorubyPolyfillProcess.check(command.first) if String === command.first
