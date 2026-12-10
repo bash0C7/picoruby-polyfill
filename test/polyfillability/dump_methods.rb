@@ -19,6 +19,12 @@ require "rbconfig"
 
 dir = File.expand_path(ARGV[0] || __dir__)
 
+gems = File.join(RbConfig::CONFIG["rubylibprefix"], "gems", RbConfig::CONFIG["ruby_version"], "gems")
+%w[syslog logger].each do |name|
+  $LOAD_PATH << File.join(gems, Dir.children(gems).select { |n| n.start_with?("#{name}-") }.sort.last, "lib")
+end
+require "syslog/logger"
+
 def cruby(*args)
   out, status = Open3.capture2(RbConfig.ruby, *args)
   raise "#{args.inspect} failed" unless status.success?
@@ -77,6 +83,10 @@ lists = {
       k.singleton_methods(false).reject { |n| k.method(n).source_location }.map { |n| "#{k.name}.#{n}" }
   } + %w[Time#to_date Time#to_datetime Time#to_time]
 }
+
+lists["syslog"] = lines_for(Syslog) + lines_for(Syslog::Macros) + lines_for(Syslog::Constants) +
+  %w[Syslog.LOG_MASK Syslog.LOG_UPTO Syslog::Constants.LOG_MASK Syslog::Constants.LOG_UPTO Syslog::Option Syslog::Facility Syslog::Level Syslog::Constants Syslog::VERSION] +
+  %w[Syslog::Logger::VERSION Syslog::Logger::LEVEL_MAP Syslog::Logger.syslog Syslog::Logger#facility Syslog::Logger#add Syslog::Logger#info Syslog::Logger#warn Syslog::Logger#error Syslog::Logger#fatal Syslog::Logger#unknown Syslog::Logger#debug Syslog::Logger#level= Syslog::Logger#formatter=]
 
 lists["encoding"] = lines_for(Encoding)
 
