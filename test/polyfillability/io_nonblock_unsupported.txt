@@ -1,0 +1,3 @@
+IO#nonblock?: mruby-io (src/io.c) applies O_NONBLOCK only when opening a file and exposes no F_GETFL to Ruby, so the flag of an open descriptor cannot be read (#17)
+IO#nonblock=: mruby-io (src/io.c) passes only F_GETFD and F_SETFD to mrb_hal_io_fcntl and exposes no F_SETFL to Ruby, so the flag of an open descriptor cannot be set (#17)
+IO#nonblock: needs IO#nonblock? and IO#nonblock=, which mruby-io does not provide (#17)
