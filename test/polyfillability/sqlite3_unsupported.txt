@@ -4,4 +4,4 @@ SQLite3::Database#threads(value): PRAGMA threads = n reads back 0 because SQLite
 SQLite3.threadsafe(value): SQLite is compiled with SQLITE_THREADSAFE=0, so the value is 0 and threadsafe? is false where CRuby answers 1 and true (#SQLITE_ISSUE)
 SQLite3::SQLITE_VERSION(value): PicoRuby bundles a newer SQLite amalgamation than the one the sqlite3 gem 2.9.2 ships, so SQLITE_VERSION, SQLITE_LOADED_VERSION, SQLITE_VERSION_NUMBER and libversion differ in value (#SQLITE_ISSUE)
 SQLite3::Database#filename(db_name): the C method takes no argument because sqlite3_db_filename is always called with "main", so filename("temp") raises ArgumentError (#SQLITE_ISSUE)
-SQLite3::Statement#bind_param(Blob): without picoruby-sqlite3-compat a Blob or binary String binds as TEXT because the built-in C code has no sqlite3_bind_blob call (#SQLITE_ISSUE)
+SQLite3::Statement#bind_param(Blob): a Blob or binary String binds as TEXT because the built-in C code has no sqlite3_bind_blob call (#SQLITE_ISSUE)

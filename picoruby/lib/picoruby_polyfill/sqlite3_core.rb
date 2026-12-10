@@ -157,10 +157,13 @@ class SQLite3
   class Statement
     include Enumerable
 
+    attr_reader :remainder unless method_defined?(:remainder)
+
     class << self
       prepend(Module.new do
         def new(db, sql)
-          statement = super
+          sql = sql.encode(Encoding::UTF_8) if sql && sql.encoding != Encoding::UTF_8
+          statement = super(db, sql)
           statement.instance_variable_set(:@given_sql, sql)
           statement
         end

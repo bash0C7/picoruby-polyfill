@@ -57,6 +57,8 @@ SQLite3::Statement#bind_param(key)
 SQLite3::Statement#bind_param(index-0)
 SQLite3::Statement#bind_param(name)
 SQLite3::Statement#sql
+SQLite3::Statement#remainder
+SQLite3::Statement.new(non-String)
 SQLite3::Statement#sql(closed)
 SQLite3::Statement#execute!
 SQLite3::Statement#execute

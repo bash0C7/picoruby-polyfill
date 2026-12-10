@@ -282,6 +282,23 @@ check("SQLite3::Statement#sql", ["select 1", "select 1;", " select 1;", "-- c\ns
     db.prepare("select a\nfrom t; select 2").sql
   ]
 end
+check("SQLite3::Statement#remainder", [" select 2", "", "  ", "\n"]) do
+  db = sample
+  [
+    db.prepare("select 1; select 2").remainder,
+    db.prepare("select 1").remainder,
+    db.prepare("select 1;  ").remainder,
+    db.prepare("-- c\nselect 1 ;\n").remainder
+  ]
+end
+check("SQLite3::Statement.new(non-String)", [[NoMethodError, "undefined method 'encode' for an instance of Symbol"], [NoMethodError, "undefined method 'encoding' for an instance of Integer"], [["a"]]]) do
+  db = sample
+  [:select, 1].map do |sql|
+    db.execute(sql)
+  rescue NoMethodError => e
+    [e.class, e.message]
+  end << db.execute("select 'a'".b)
+end
 check("SQLite3::Statement#sql(closed)", [true, SQLite3::Exception, "cannot use a closed statement"]) do
   statement = mem.prepare("select 1")
   frozen = statement.sql.frozen?
