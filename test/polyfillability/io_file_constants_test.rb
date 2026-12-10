@@ -71,12 +71,12 @@ File::Constants::WRONLY
 IO::SHARE_DELETE
 File::SHARE_DELETE
 File::Constants::SHARE_DELETE
-END_GRID
-
-OTHER_VALUE = <<END_GRID
 IO::BINARY
 File::BINARY
 File::Constants::BINARY
+END_GRID
+
+OTHER_VALUE = <<END_GRID
 IO::CREAT
 File::CREAT
 File::Constants::CREAT
@@ -185,6 +185,57 @@ check("File#seek with IO::SEEK_END", [2, "c"]) do
   r
 end
 check("File.fnmatch with IO::FNM_DOTMATCH", true) { File.fnmatch("*", ".a", IO::FNM_DOTMATCH) }
+
+File.write(path, "0123456789")
+
+def with_file(path)
+  f = File.new(path)
+  yield f
+ensure
+  f.close if f
+end
+
+check("File.new with File::RDONLY | File::BINARY reads UTF-8", "UTF-8") do
+  f = File.new(path, File::RDONLY | File::BINARY)
+  s = f.read
+  f.close
+  s.encoding.to_s
+end
+check("File.new with File::RDONLY | File::BINARY is not binmode", false) do
+  f = File.new(path, File::RDONLY | File::BINARY)
+  r = f.binmode?
+  f.close
+  r
+end
+check("File.open with rb reads ASCII-8BIT", "ASCII-8BIT") { File.open(path, "rb") { |f| f.read.encoding.to_s } }
+check("File.open with rb is binmode", true) { File.open(path, "rb") { |f| f.binmode? } }
+check("File.open with r reads UTF-8", "UTF-8") { File.open(path, "r") { |f| f.read.encoding.to_s } }
+check("IO#binmode makes reads ASCII-8BIT", [true, "ASCII-8BIT"]) { File.open(path) { |f| f.binmode; [f.binmode?, f.read.encoding.to_s] } }
+check("File.binread reads ASCII-8BIT", "ASCII-8BIT") { File.binread(path).encoding.to_s }
+check("File.new with IO::RDONLY | IO::BINARY and encoding: reads ASCII-8BIT", "ASCII-8BIT") do
+  f = File.new(path, mode: IO::RDONLY | IO::BINARY, encoding: Encoding::ASCII_8BIT)
+  s = f.read
+  f.close
+  s.encoding.to_s
+end
+
+check("IO#seek returns 0", [0, 3]) { with_file(path) { |f| [f.seek(3), f.pos] } }
+check("IO#seek with :SET", [0, 3]) { with_file(path) { |f| [f.seek(3, :SET), f.pos] } }
+check("IO#seek with :CUR", [0, 5]) { with_file(path) { |f| f.seek(2); [f.seek(3, :CUR), f.pos] } }
+check("IO#seek with :END", [0, 8, "89"]) { with_file(path) { |f| [f.seek(-2, :END), f.pos, f.read] } }
+check("IO#seek with IO::SEEK_CUR", [0, 5]) { with_file(path) { |f| f.seek(2); [f.seek(3, IO::SEEK_CUR), f.pos] } }
+check_raises("IO#seek with an unknown symbol", TypeError, "no implicit conversion of Symbol into Integer") { with_file(path) { |f| f.seek(0, :BAD) } }
+check_raises("IO#seek with three arguments", ArgumentError, "wrong number of arguments (given 3, expected 1..2)") { with_file(path) { |f| f.seek(0, :SET, 1) } }
+check_raises("IO#seek without arguments", ArgumentError, "wrong number of arguments (given 0, expected 1..2)") { with_file(path) { |f| f.seek } }
+check_raises("IO#seek on a closed stream", IOError, "closed stream") { f = File.new(path); f.close; f.seek(0, :SET) }
+check("IO#sysseek returns the position", 3) { with_file(path) { |f| f.sysseek(3) } }
+check("IO#sysseek with :SET", 3) { with_file(path) { |f| f.sysseek(3, :SET) } }
+check("IO#sysseek with :CUR", 5) { with_file(path) { |f| f.sysseek(2); f.sysseek(3, :CUR) } }
+check("IO#sysseek with :END", 8) { with_file(path) { |f| f.sysseek(-2, :END) } }
+check_raises("IO#sysseek with an unknown symbol", TypeError, "no implicit conversion of Symbol into Integer") { with_file(path) { |f| f.sysseek(0, :BAD) } }
+check("IO#pos= returns the position", [4, 4]) { with_file(path) { |f| [f.send(:pos=, 4), f.pos] } }
+check("IO#pos= seeks", "456789") { with_file(path) { |f| f.pos = 4; f.read } }
+check("IO#rewind returns 0", [0, 0]) { with_file(path) { |f| f.read(3); [f.rewind, f.pos] } }
 File.delete(path)
 
 check_finish

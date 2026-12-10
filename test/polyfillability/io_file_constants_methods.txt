@@ -2,6 +2,9 @@ File::ALT_SEPARATOR
 IO::APPEND
 File::APPEND
 File::Constants::APPEND
+IO::BINARY
+File::BINARY
+File::Constants::BINARY
 IO::FNM_CASEFOLD
 File::FNM_CASEFOLD
 File::Constants::FNM_CASEFOLD
@@ -68,9 +71,6 @@ File::WRITABLE
 IO::WRONLY
 File::WRONLY
 File::Constants::WRONLY
-IO::BINARY
-File::BINARY
-File::Constants::BINARY
 IO::Buffer
 File::Buffer
 IO::CREAT
@@ -99,3 +99,8 @@ File::Stat
 IO::TRUNC
 File::TRUNC
 File::Constants::TRUNC
+IO#seek
+IO#sysseek
+IO#pos=
+IO#seek:DATA
+IO#seek:HOLE
