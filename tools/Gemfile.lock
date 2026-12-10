@@ -1,0 +1,99 @@
+GEM
+  remote: https://rubygems.org/
+  specs:
+    oppen (1.0.0)
+    prism (2.2.0)
+    prism (2.2.0-aarch64-linux-gnu)
+    prism (2.2.0-aarch64-linux-musl)
+    prism (2.2.0-arm-linux-gnu)
+    prism (2.2.0-arm-linux-musl)
+    prism (2.2.0-arm64-darwin)
+    prism (2.2.0-x86_64-darwin)
+    prism (2.2.0-x86_64-linux-gnu)
+    prism (2.2.0-x86_64-linux-musl)
+    ruby_tree_sitter (2.1.1)
+      oppen (~> 1.0)
+      sorbet-runtime
+      zeitwerk
+    ruby_tree_sitter (2.1.1-aarch64-linux-gnu)
+      oppen (~> 1.0)
+      sorbet-runtime
+      zeitwerk
+    ruby_tree_sitter (2.1.1-aarch64-linux-musl)
+      oppen (~> 1.0)
+      sorbet-runtime
+      zeitwerk
+    ruby_tree_sitter (2.1.1-arm-linux-gnu)
+      oppen (~> 1.0)
+      sorbet-runtime
+      zeitwerk
+    ruby_tree_sitter (2.1.1-arm-linux-musl)
+      oppen (~> 1.0)
+      sorbet-runtime
+      zeitwerk
+    ruby_tree_sitter (2.1.1-arm64-darwin)
+      oppen (~> 1.0)
+      sorbet-runtime
+      zeitwerk
+    ruby_tree_sitter (2.1.1-x86-linux-musl)
+      oppen (~> 1.0)
+      sorbet-runtime
+      zeitwerk
+    ruby_tree_sitter (2.1.1-x86_64-darwin)
+      oppen (~> 1.0)
+      sorbet-runtime
+      zeitwerk
+    ruby_tree_sitter (2.1.1-x86_64-linux-gnu)
+      oppen (~> 1.0)
+      sorbet-runtime
+      zeitwerk
+    ruby_tree_sitter (2.1.1-x86_64-linux-musl)
+      oppen (~> 1.0)
+      sorbet-runtime
+      zeitwerk
+    sorbet-runtime (0.6.13749)
+    zeitwerk (2.8.3)
+
+PLATFORMS
+  aarch64-linux-gnu
+  aarch64-linux-musl
+  arm-linux-gnu
+  arm-linux-musl
+  arm64-darwin
+  ruby
+  x86-linux-musl
+  x86_64-darwin
+  x86_64-linux-gnu
+  x86_64-linux-musl
+
+DEPENDENCIES
+  prism
+  ruby_tree_sitter (= 2.1.1)
+
+CHECKSUMS
+  bundler (4.1.1) sha256=7a76aebebc2e476cbc1e11314200d7fe83c7398d6930f1d048e4d3dd2d0e93e3
+  oppen (1.0.0) sha256=379bf0b35c5e87c5f4139927721fd6c9f561e344a73ce3f658726a609034ddee
+  prism (2.2.0) sha256=34e8bfae4d247e14d24e21b3db8486745d3e6683582d5103ceff6372f674d1c1
+  prism (2.2.0-aarch64-linux-gnu) sha256=8b39a2c36d3bf2b377eddf9668bedbb814a40a7b753cc7f1eb2d59aa4dd23bfb
+  prism (2.2.0-aarch64-linux-musl) sha256=18f9e0c75aaa91bd242ac1cad8147ec5da77b8880c5c127c9ccbf25555e1d175
+  prism (2.2.0-arm-linux-gnu) sha256=c4ff0dac5fba0f42dce15ff0dd8e62a5f2cbc5b2808db93727ef70031f32036b
+  prism (2.2.0-arm-linux-musl) sha256=a9c4f3987edf833437fda1cced31505721f163eb327b8bfeb90c8a29eceb4bd2
+  prism (2.2.0-arm64-darwin) sha256=df4b99c09e5e5289c7208ac32fd2fa0b92a86abc921a216993374f21c17696dd
+  prism (2.2.0-x86_64-darwin) sha256=18459993aac1540c74ccc1972e59b8208fb0bda2b9f4e31b836b4d3c0527be17
+  prism (2.2.0-x86_64-linux-gnu) sha256=be8d63b7769a6c0fe78a17768f42ac9d1a747cb138dc1ea2440c7216e7969eaf
+  prism (2.2.0-x86_64-linux-musl) sha256=36883d2b8d9f17500fb4fa61b46f07982123b07d0b2cd61b37157a5ac3095b47
+  ruby_tree_sitter (2.1.1) sha256=022c9cd711896032ccc2f21889073f86db5d6045898d3b253d796e006758a4af
+  ruby_tree_sitter (2.1.1-aarch64-linux-gnu) sha256=a5d93b676b69b7c0f0421b8a947c41b8c44d7d626b66537d458d066ff8ab8970
+  ruby_tree_sitter (2.1.1-aarch64-linux-musl) sha256=a7c7cae91d58ff98ff5ec43ab10798547080dce2fdc0c65b591aea35758278e5
+  ruby_tree_sitter (2.1.1-arm-linux-gnu) sha256=37f852af0a63ec23c7a20e340a333430c6f36977bf55d2d93762686503e29d90
+  ruby_tree_sitter (2.1.1-arm-linux-musl) sha256=d568ed9cb6ce506c64c45475cedca87f21bea24f09cbd4bd7efcfaecc80b86de
+  ruby_tree_sitter (2.1.1-arm64-darwin) sha256=3589d94bd6f960f14a39b225e1e57c8a56ad6150a176ebf8afaa6de08bf1c6f4
+  ruby_tree_sitter (2.1.1-x86-linux-musl) sha256=33b0df0f49792f4e2f4febed3e65c0e9148da9b225325c3bf90baf9cff9d8dbb
+  ruby_tree_sitter (2.1.1-x86_64-darwin) sha256=09324ce89e8323db61436b8288ee68b877883c21d6346f19cc8ec2af59d834f5
+  ruby_tree_sitter (2.1.1-x86_64-linux-gnu) sha256=a3010251d56edaecf1ef7162fbf18204dde1fda853b2e41c19db7a25cd811f7a
+  ruby_tree_sitter (2.1.1-x86_64-linux-musl) sha256=e74069896ca6a0a68d6ceea261f02e56c78481b2127eadbf0d84849e7cc236f0
+  sorbet-runtime (0.6.13749) sha256=0a40b6ea1532e1407a5b1c8ac831819f1aee3450db5e7b2e796fe2745a1ce8ee
+  zeitwerk (2.8.3) sha256=2c85125a8467ce069e20123d1e709a08955c9d29c118c25b46b7b7fafdbb92e5
+
+BUNDLED WITH
+  4.1.1
