@@ -15,6 +15,8 @@ This repository is the gem `picoruby-polyfill`. The gem ships `picoruby/lib`, as
 
 picoruby-bundler (https://github.com/bash0C7/picoruby-bundler) loads the gem on PicoRuby through two entries of `spec.metadata` in the gemspec. In the `.bundle/picoruby/setup.rb` it writes on `bundle install`, it puts the gem's `picoruby_load_path` directory (`picoruby/lib`) in front of `$LOAD_PATH` and requires the `picoruby_require` feature (`picoruby_polyfill`). `picoruby/lib` is not in the gem's `require_paths`, so on CRuby its files are not on `$LOAD_PATH`.
 
+On a PicoRuby that has `SQLite3` built in, `picoruby_polyfill/sqlite3` makes `require "sqlite3"` load `sqlite3_core.rb` and `sqlite3_pragmas.rb`, which bring the built-in SQLite3 to the behavior of the sqlite3 gem 2.9.2. Without `SQLite3`, nothing is loaded.
+
 `rbconfig` on PicoRuby comes from picoruby-bundler, which writes CRuby's `RbConfig` at `bundle install`. Files here that require `rbconfig`, such as `etc.rb` and `picoruby_polyfill/stdlib_on_builtin.rb`, use that one.
 
 ## Tests
@@ -30,6 +32,8 @@ PICORUBY=<binary> rake test
 | `rake test:polyfillability` | Runs each test in `test/polyfillability` on CRuby and PicoRuby, and checks that both exit 0, print no `NG` line and the same standard output, and that every name in `<name>_methods.txt` is checked |
 
 `rake test:polyfillability` runs `bundle install` on this repository's `Gemfile`, which holds this gem and `bundler-picoruby`, and then `test/polyfillability/run.rb`. `run.rb` writes the `setup.rb` that PicoRuby loads from that `Gemfile` with `bundler-picoruby`, as `bundle install` does for an app. To test with a local checkout of picoruby-bundler, run `bundle config set --local local.bundler-picoruby <checkout>`.
+
+`sqlite3_compat` is not in `NAMES`: it runs only on a PicoRuby built with picoruby-sqlite3-compat (`PICORUBY=<that binary> ruby test/polyfillability/run.rb sqlite3_compat`). `sqlite3` and `sqlite3_compat` run the sqlite3 gem 2.9.2 on CRuby.
 
 Each test is stopped after `RUN_TIMEOUT` seconds (default 120). To run some of them, list their names.
 

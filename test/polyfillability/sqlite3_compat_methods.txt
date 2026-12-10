@@ -1,0 +1,5 @@
+SQLite3::Database#initialize_extensions
+SQLite3::Database.new(extensions:)
+SQLite3::Database.new(:memory:,readonly:)
+SQLite3::Database.new(open-failure-code)
+SQLite3::Statement#bind_param(Blob)
