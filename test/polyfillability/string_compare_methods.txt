@@ -1,0 +1,9 @@
+String#==
+String#eql?
+String#hash
+String#<=>
+String#==(non-ASCII bytes in different encodings)
+String#eql?(non-ASCII bytes in different encodings)
+String#hash(non-ASCII bytes in different encodings)
+String#<=>(non-ASCII bytes in different encodings)
+Hash#key?(non-ASCII String keys in different encodings)

@@ -1,0 +1,5 @@
+String#==(non-ASCII bytes in different encodings): mruby's str_eql (src/string.c) compares only the length and the bytes, so "あ" == "あ".b is true where CRuby's rb_str_comparable makes it false (#STRING_ISSUE)
+String#eql?(non-ASCII bytes in different encodings): mrb_str_eql (src/string.c) calls the same str_eql, so the encoding is not compared (#STRING_ISSUE)
+String#hash(non-ASCII bytes in different encodings): mrb_str_hash (src/string.c) hashes only the bytes, where CRuby's str_do_hash mixes in the encoding of a string that is not ASCII only (#STRING_ISSUE)
+String#<=>(non-ASCII bytes in different encodings): mrb_str_cmp (src/string.c) compares only the bytes and answers 0 where CRuby answers 1 for the same bytes in different encodings (#STRING_ISSUE)
+Hash#key?(non-ASCII String keys in different encodings): key_hash_code and obj_eql (src/hash.c) call mrb_str_hash and mrb_str_equal directly, so a polyfill of String#eql? and String#hash would not reach Hash and the two would disagree (#STRING_ISSUE)

@@ -28,7 +28,9 @@ class Exception
     return nil if trace.nil?
     error = PicorubyPolyfillRaise.backtrace_error(trace)
     raise error.class, error.message, caller if error
-    __set_backtrace_of_array(String === trace ? [trace] : trace)
+    result = __set_backtrace_of_array(String === trace ? [trace] : trace)
+    @__backtrace_given = true
+    result
   end
 end
 

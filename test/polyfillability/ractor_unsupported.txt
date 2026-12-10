@@ -1,0 +1,1 @@
+Ractor: no gem of PicoRuby defines Ractor, and CRuby's Ractor.new rejects a block that reads an outer variable and Ractor#send(obj, move: true) turns obj into a Ractor::MovedError raiser, which Ruby code cannot do to a Proc or an existing object (#RACTOR_ISSUE)
