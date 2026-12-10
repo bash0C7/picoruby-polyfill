@@ -50,6 +50,10 @@ check("Etc.uname release", `uname -r`.chomp) { Etc.uname[:release] }
 check("Etc.uname version", `uname -v`.chomp) { Etc.uname[:version] }
 check("Etc.uname machine", `uname -m`.chomp) { Etc.uname[:machine] }
 show("Etc.uname", Etc.uname)
+nodename = `uname -n`.chomp
+ENV["UNAME_NODENAME"] = "picoruby-polyfill"
+check("Etc.uname ignores UNAME_NODENAME", nodename) { Etc.uname[:nodename] }
+ENV.delete("UNAME_NODENAME")
 
 def listed_names(category)
   `dscacheutil -q #{category}`.lines.select { |l| l.start_with?("name: ") }.map { |l| l.chomp.sub("name: ", "") }

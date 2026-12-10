@@ -541,17 +541,21 @@ module Etc
 
   def self.uname
     @uname_values ||= {
-      sysname: `uname -s`.chomp,
-      release: `uname -r`.chomp,
-      version: `uname -v`.chomp,
-      machine: `uname -m`.chomp
+      sysname: uname_field("s"),
+      release: uname_field("r"),
+      version: uname_field("v"),
+      machine: uname_field("m")
     }
     {
       sysname: @uname_values[:sysname],
-      nodename: `uname -n`.chomp,
+      nodename: uname_field("n"),
       release: @uname_values[:release],
       version: @uname_values[:version],
       machine: @uname_values[:machine]
     }
+  end
+
+  def self.uname_field(flag)
+    `/usr/bin/env -i /usr/bin/uname -#{flag}`.chomp
   end
 end
