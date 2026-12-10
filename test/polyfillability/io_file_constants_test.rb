@@ -1,0 +1,190 @@
+require_relative "check"
+
+SAME_VALUE = <<END_GRID
+File::ALT_SEPARATOR
+IO::APPEND
+File::APPEND
+File::Constants::APPEND
+IO::FNM_CASEFOLD
+File::FNM_CASEFOLD
+File::Constants::FNM_CASEFOLD
+IO::FNM_DOTMATCH
+File::FNM_DOTMATCH
+File::Constants::FNM_DOTMATCH
+IO::FNM_EXTGLOB
+File::FNM_EXTGLOB
+File::Constants::FNM_EXTGLOB
+IO::FNM_NOESCAPE
+File::FNM_NOESCAPE
+File::Constants::FNM_NOESCAPE
+IO::FNM_PATHNAME
+File::FNM_PATHNAME
+File::Constants::FNM_PATHNAME
+IO::FNM_SHORTNAME
+File::FNM_SHORTNAME
+File::Constants::FNM_SHORTNAME
+IO::FNM_SYSCASE
+File::FNM_SYSCASE
+File::Constants::FNM_SYSCASE
+IO::LOCK_EX
+File::LOCK_EX
+File::Constants::LOCK_EX
+IO::LOCK_NB
+File::LOCK_NB
+File::Constants::LOCK_NB
+IO::LOCK_SH
+File::LOCK_SH
+File::Constants::LOCK_SH
+IO::LOCK_UN
+File::LOCK_UN
+File::Constants::LOCK_UN
+IO::NONBLOCK
+File::NONBLOCK
+File::Constants::NONBLOCK
+IO::NULL
+File::NULL
+File::Constants::NULL
+File::PATH_SEPARATOR
+IO::PRIORITY
+File::PRIORITY
+IO::RDONLY
+File::RDONLY
+File::Constants::RDONLY
+IO::RDWR
+File::RDWR
+File::Constants::RDWR
+IO::READABLE
+File::READABLE
+IO::SEEK_CUR
+File::SEEK_CUR
+IO::SEEK_END
+File::SEEK_END
+IO::SEEK_SET
+File::SEEK_SET
+File::SEPARATOR
+File::Separator
+IO::WRITABLE
+File::WRITABLE
+IO::WRONLY
+File::WRONLY
+File::Constants::WRONLY
+IO::SHARE_DELETE
+File::SHARE_DELETE
+File::Constants::SHARE_DELETE
+END_GRID
+
+OTHER_VALUE = <<END_GRID
+IO::BINARY
+File::BINARY
+File::Constants::BINARY
+IO::CREAT
+File::CREAT
+File::Constants::CREAT
+IO::DSYNC
+File::DSYNC
+File::Constants::DSYNC
+IO::EXCL
+File::EXCL
+File::Constants::EXCL
+IO::NOCTTY
+File::NOCTTY
+File::Constants::NOCTTY
+IO::NOFOLLOW
+File::NOFOLLOW
+File::Constants::NOFOLLOW
+IO::SYNC
+File::SYNC
+File::Constants::SYNC
+IO::TRUNC
+File::TRUNC
+File::Constants::TRUNC
+END_GRID
+
+def lookup(path)
+  path.split("::").inject(Object) { |mod, name| mod.const_get(name) }
+end
+
+SAME_VALUE.lines.each do |line|
+  token = line.chomp
+  begin
+    puts "ok #{token} #{lookup(token).inspect}"
+  rescue Exception => e
+    puts "NG #{token}: raised #{e.class}: #{e.message}"
+    $check_failures += 1
+  end
+end
+
+OTHER_VALUE.lines.each do |line|
+  token = line.chomp
+  begin
+    value = lookup(token)
+    puts "ok reach #{token} #{value.class}"
+  rescue Exception => e
+    puts "NG reach #{token}: raised #{e.class}: #{e.message}"
+    $check_failures += 1
+  end
+end
+
+check("IO::RDWR by constant syntax", 2) { IO::RDWR }
+check("IO::SEEK_END by constant syntax", 2) { IO::SEEK_END }
+check("File::Constants is included in IO", true) { IO.include?(File::Constants) }
+check("File::Constants is included in File", true) { File.include?(File::Constants) }
+check("File::Separator equals File::SEPARATOR", true) { File::Separator == File::SEPARATOR }
+check_raises("IO::SEPARATOR is not defined", NameError, "uninitialized constant IO::SEPARATOR") { IO::SEPARATOR }
+check_raises("IO::PATH_SEPARATOR is not defined", NameError, "uninitialized constant IO::PATH_SEPARATOR") { IO::PATH_SEPARATOR }
+check_raises("IO::ALT_SEPARATOR is not defined", NameError, "uninitialized constant IO::ALT_SEPARATOR") { IO::ALT_SEPARATOR }
+check_raises("File::Constants::SEPARATOR is not defined", NameError, "uninitialized constant File::Constants::SEPARATOR") { File::Constants::SEPARATOR }
+check_raises("File::Constants::PATH_SEPARATOR is not defined", NameError, "uninitialized constant File::Constants::PATH_SEPARATOR") { File::Constants::PATH_SEPARATOR }
+check_raises("File::Constants::ALT_SEPARATOR is not defined", NameError, "uninitialized constant File::Constants::ALT_SEPARATOR") { File::Constants::ALT_SEPARATOR }
+
+path = File.join(File.dirname(__FILE__), "..", "..", "tmp", "io_file_constants_test.bin")
+File.delete(path) if File.exist?(path)
+
+check("File.new with IO::RDWR | IO::CREAT | IO::BINARY and mode:", "abc") do
+  f = File.new(path, mode: IO::RDWR | IO::CREAT | IO::BINARY, encoding: Encoding::ASCII_8BIT)
+  f.write("abc")
+  f.close
+  File.read(path)
+end
+check("File.new with IO::RDONLY | IO::BINARY and mode:", "abc") do
+  f = File.new(path, mode: IO::RDONLY | IO::BINARY, encoding: Encoding::ASCII_8BIT)
+  s = f.read
+  f.close
+  s
+end
+check("File.new with IO::WRONLY | IO::CREAT | IO::TRUNC | IO::BINARY and mode:", "z") do
+  f = File.new(path, mode: IO::WRONLY | IO::CREAT | IO::TRUNC | IO::BINARY, encoding: Encoding::ASCII_8BIT)
+  f.write("z")
+  f.close
+  File.read(path)
+end
+check("File.new with IO::APPEND", "zd") do
+  f = File.new(path, IO::WRONLY | IO::APPEND)
+  f.write("d")
+  f.close
+  File.read(path)
+end
+check_raises("File.new with IO::EXCL on an existing file", Errno::EEXIST) { File.new(path, IO::WRONLY | IO::CREAT | IO::EXCL) }
+check("File.new with File::TRUNC", 0) do
+  f = File.new(path, File::WRONLY | File::TRUNC)
+  f.close
+  File.size(path)
+end
+check("File#flock with IO::LOCK_*", [0, 0, 0, 0]) do
+  f = File.new(path, IO::RDWR)
+  r = [f.flock(IO::LOCK_SH), f.flock(IO::LOCK_EX), f.flock(IO::LOCK_UN), f.flock(IO::LOCK_EX | IO::LOCK_NB)]
+  f.close
+  r
+end
+check("File#seek with IO::SEEK_END", [2, "c"]) do
+  File.write(path, "abc")
+  f = File.new(path)
+  f.seek(-1, IO::SEEK_END)
+  r = [f.pos, f.read]
+  f.close
+  r
+end
+check("File.fnmatch with IO::FNM_DOTMATCH", true) { File.fnmatch("*", ".a", IO::FNM_DOTMATCH) }
+File.delete(path)
+
+check_finish
