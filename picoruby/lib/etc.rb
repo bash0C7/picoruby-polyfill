@@ -280,6 +280,8 @@ module Etc
 
   SYSCONF_FIXED = { 86 => 512, 93 => 16384, 94 => nil }
 
+  SYSCONF_VARYING = [SC_CHILD_MAX, SC_OPEN_MAX, SC_STREAM_MAX, SC_TZNAME_MAX, SC_AIO_LISTIO_MAX, SC_AIO_MAX, SC_SEM_NSEMS_MAX, SC_TTY_NAME_MAX]
+
   CONFSTR_NAMES = {
     1 => "PATH",
     2 => "POSIX_V6_ILP32_OFF32_CFLAGS",
@@ -306,6 +308,9 @@ module Etc
   @group_entries = nil
   @group_index = 0
   @group_iterating = false
+  @sysconf_values = {}
+  @confstr_values = {}
+  @uname_values = nil
 
   class << Passwd
     include Enumerable
@@ -495,9 +500,14 @@ module Etc
     raise TypeError, "no implicit conversion from nil to integer" if name.nil?
     name = integer_arg(name)
     return SYSCONF_FIXED[name] if SYSCONF_FIXED.key?(name)
-    if name == SC_PHYS_PAGES
-      return `sysctl -n hw.memsize`.to_i / sysconf(SC_PAGESIZE)
-    end
+    return @sysconf_values[name] if @sysconf_values.key?(name)
+    value = sysconf_lookup(name)
+    @sysconf_values[name] = value unless SYSCONF_VARYING.include?(name)
+    value
+  end
+
+  def self.sysconf_lookup(name)
+    return `sysctl -n hw.memsize`.to_i / sysconf(SC_PAGESIZE) if name == SC_PHYS_PAGES
     conf_name = SYSCONF_NAMES[name]
     raise invalid_argument("sysconf") unless conf_name
     value = getconf(conf_name)
@@ -508,7 +518,7 @@ module Etc
     name = integer_arg(name)
     conf_name = CONFSTR_NAMES[name]
     raise invalid_argument("confstr") unless conf_name
-    getconf(conf_name)
+    @confstr_values[name] ||= getconf(conf_name)
   end
 
   def self.getlogin
@@ -530,12 +540,18 @@ module Etc
   end
 
   def self.uname
-    {
+    @uname_values ||= {
       sysname: `uname -s`.chomp,
-      nodename: `uname -n`.chomp,
       release: `uname -r`.chomp,
       version: `uname -v`.chomp,
       machine: `uname -m`.chomp
+    }
+    {
+      sysname: @uname_values[:sysname],
+      nodename: `uname -n`.chomp,
+      release: @uname_values[:release],
+      version: @uname_values[:version],
+      machine: @uname_values[:machine]
     }
   end
 end
