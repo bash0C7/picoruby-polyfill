@@ -1,0 +1,10 @@
+File.link
+File.mkfifo
+File.chown
+File.lchown
+File.chmod
+File.lchmod
+File#chmod
+File#chown
+File.truncate
+File.realdirpath

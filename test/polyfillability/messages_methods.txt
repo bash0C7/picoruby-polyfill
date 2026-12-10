@@ -1,0 +1,17 @@
+BasicObject#method_missing
+Hash#fetch
+Hash#fetch_values
+NameError(undefined local variable or method)
+NoMethodError(private or protected method called)
+NoMethodError(no superclass method for super)
+ArgumentError(unknown keyword)
+ArgumentError(missing keyword)
+ArgumentError(optional parameter count)
+FrozenError(can't modify frozen)
+TypeError(no implicit conversion)
+ArgumentError(null byte in a path)
+TypeError(can't be coerced)
+ArgumentError(Integer() and Float() invalid value)
+ArgumentError(comparison failed)
+ArgumentError(sleep interval)
+Errno(popen exec failure)

@@ -1,3 +1,32 @@
+module PicorubyPolyfillProcess
+  SHELL_CHARACTERS = "*?{}[]<>()~&|\\$;'`\"\n#=%"
+  SHELL_WORDS = %w[. : break continue eval exec exit export readonly return set shift times trap unset ! case do done elif else esac fi for if in then until while]
+
+  def self.executable?(program)
+    if program.include?("/")
+      File.file?(program) && File.executable?(program)
+    else
+      (ENV["PATH"] || "").split(":").any? do |directory|
+        candidate = File.join(directory, program)
+        File.file?(candidate) && File.executable?(candidate)
+      end
+    end
+  end
+
+  def self.check(program)
+    return if program.nil? || program.empty? || executable?(program)
+    error = Errno::ENOENT.new(program)
+    error.set_backtrace(caller)
+    raise error
+  end
+
+  def self.check_string(command)
+    return if command.each_char.any? { |character| SHELL_CHARACTERS.include?(character) }
+    program = command.split(" ").first
+    check(program) unless SHELL_WORDS.include?(program)
+  end
+end
+
 module Kernel
   private
 
@@ -13,7 +42,12 @@ module Kernel
     redirects += " 2>#{__system_quote(options[:err])}" if options[:err].is_a?(String)
     redirects += " 2>&1" if options[:err] == [:child, :out]
     redirects += " >#{__system_quote(options[:out])}" if options[:out].is_a?(String)
-    captured = `#{prefix}#{command}#{redirects}`
+    begin
+      captured = `#{prefix}#{command}#{redirects}`
+    rescue Errno::ENOENT
+      raise if options[:exception]
+      return nil
+    end
     status = $?.exitstatus
     if options[:out].respond_to?(:write)
       options[:out].write(captured)
@@ -40,7 +74,10 @@ class IO
       if command.is_a?(Array)
         command = command.dup
         env = env.merge(command.shift) if command.first.is_a?(Hash)
+        PicorubyPolyfillProcess.check(command.first) if String === command.first
         command = command.map { |arg| __system_quote(arg) }.join(" ")
+      else
+        PicorubyPolyfillProcess.check_string(command) if String === command
       end
       prefix = ""
       env.each { |name, value| prefix += "export #{name}=#{__system_quote(value)}; " }

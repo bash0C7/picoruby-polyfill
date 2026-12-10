@@ -1,0 +1,5 @@
+Kernel#to_enum
+Kernel#enum_for
+Enumerator.new
+Enumerator#size
+Kernel#to_enum(size without a size block)

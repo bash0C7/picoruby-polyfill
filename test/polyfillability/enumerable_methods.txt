@@ -9,3 +9,4 @@ Enumerator::Chain.new
 Enumerator::Chain#each
 Enumerator::Chain#size
 Enumerator::Chain#inspect
+Enumerable#hash

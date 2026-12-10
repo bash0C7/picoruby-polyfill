@@ -1,0 +1,27 @@
+IO#gets
+IO#readline
+IO#readlines
+IO#each_line
+IO#each
+IO#lineno
+IO#lineno=
+IO#rewind
+IO#seek
+IO#pos=
+$.
+$_
+IO#each_codepoint
+IO#readpartial
+IO#external_encoding
+IO#internal_encoding
+IO#set_encoding
+IO#stat
+IO#to_io
+IO.foreach
+IO.readlines
+File.foreach
+File.readlines
+IO.copy_stream
+File.copy_stream
+IO#stat(unlinked file)
+IO#readpartial(after buffered reads)

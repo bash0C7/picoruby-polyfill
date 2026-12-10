@@ -17,103 +17,11 @@ module PicorubyPolyfillArgf
   end
 
   def self.integer(value)
-    return value if Integer === value
-    unless value.respond_to?(:to_int)
-      name = if value.nil?
-        "nil"
-      elsif true.equal?(value)
-        "true"
-      elsif false.equal?(value)
-        "false"
-      else
-        value.class
-      end
-      raise TypeError, "no implicit conversion of #{name} into Integer"
-    end
-    value.to_int
-  end
-
-  def self.separator(value)
-    return value if value.nil? || String === value
-    unless value.respond_to?(:to_str)
-      name = true.equal?(value) ? "true" : (false.equal?(value) ? "false" : value.class)
-      raise TypeError, "no implicit conversion of #{name} into String"
-    end
-    value.to_str
+    PicorubyPolyfillLines.integer(value)
   end
 
   def self.getline(io, args, chomp)
-    separator = $/ || "\n"
-    limit = nil
-    case args.size
-    when 0
-    when 1
-      argument = args[0]
-      if argument.nil? || String === argument || argument.respond_to?(:to_str)
-        separator = separator(argument)
-      else
-        limit = integer(argument)
-      end
-    when 2
-      separator = separator(args[0])
-      limit = args[1].nil? ? nil : integer(args[1])
-    else
-      raise ArgumentError, "wrong number of arguments (given #{args.size}, expected 0..2)"
-    end
-    limit = nil if limit && limit < 0
-    return "" if limit == 0
-    paragraph = separator == ""
-    line = limit.nil? && !paragraph ? whole_line(io, separator) : limited_line(io, separator, limit, paragraph)
-    chomp ? chomped(line, separator, paragraph) : line
-  end
-
-  def self.whole_line(io, separator)
-    return io.gets if separator == "\n"
-    io.gets(separator)
-  end
-
-  def self.limited_line(io, separator, limit, paragraph)
-    if paragraph
-      separator = "\n\n"
-      while (char = io.getc)
-        unless char == "\n"
-          io.ungetc(char)
-          break
-        end
-      end
-    end
-    line = ""
-    size = 0
-    last = separator ? separator[-1] : nil
-    while limit.nil? || size < limit
-      char = io.getc
-      break if char.nil?
-      line << char
-      size += char.bytesize
-      break if separator && char == last && line.end_with?(separator)
-    end
-    return nil if line.empty?
-    if paragraph && line.end_with?(separator)
-      while (char = io.getc)
-        unless char == "\n"
-          io.ungetc(char)
-          break
-        end
-      end
-    end
-    line
-  end
-
-  def self.chomped(line, separator, paragraph)
-    return line if line.nil? || separator.nil?
-    if paragraph
-      return line.end_with?("\n\n") ? line[0, line.size - 2] : line
-    end
-    if separator == "\n"
-      return line[0, line.size - 2] if line.end_with?("\r\n")
-      return line.end_with?("\n") ? line[0, line.size - 1] : line
-    end
-    line.end_with?(separator) ? line[0, line.size - separator.size] : line
+    PicorubyPolyfillLines.getline(io, args, chomp)
   end
 
   def self.close(state)
@@ -183,7 +91,7 @@ module PicorubyPolyfillArgf
       while true
         item = reader.call(file)
         break if item.nil?
-        if count_lines
+        if count_lines && PicorubyPolyfillLines.counted?
           state.lineno += 1
           state.file_lineno += 1
           state.last_lineno = state.lineno

@@ -1,0 +1,1 @@
+Kernel#to_enum(size without a size block): mruby-enumerator's Enumerator#size (mrblib/enumerator.rb) falls back to the receiver's size for every enumerator, because the built-in enumerators such as Array#each call to_enum without a size block and take their size that way; a user call to_enum without a block therefore answers that size where CRuby answers nil
