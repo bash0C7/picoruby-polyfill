@@ -215,3 +215,4 @@ Exception#full_message
 Exception.to_tty?
 KeyError#receiver
 KeyError#key
+SyntaxError#path

@@ -5,6 +5,7 @@ module Kernel
     alias __builtin_require require
 
     def require(name)
+      name = StdlibOnBuiltin.replacement(name)
       StdlibOnBuiltin.before_require(name)
       StdlibOnBuiltin.after_require(name, __builtin_require(name))
     end
@@ -18,7 +19,14 @@ module StdlibOnBuiltin
     "json/common" => %w[picoruby_polyfill/json_builtin]
   }
   POLYFILLS = {"sqlite3" => %w[picoruby_polyfill/sqlite3_core picoruby_polyfill/sqlite3_pragmas], "yaml" => %w[picoruby_polyfill/yaml_dump psych]}
+  REPLACEMENTS = {"prism/ffi" => "picoruby_polyfill/prism_ffi"}
   LOADED = {}
+
+  def self.replacement(name)
+    return name unless defined?(PrismNative)
+    REPLACEMENTS.each { |suffix, file| return file if name == suffix || name.end_with?("/#{suffix}") }
+    name
+  end
 
   def self.before_require(name)
     BEFORE.fetch(name, []).each { |file| Kernel.__builtin_require(file) }
@@ -38,6 +46,7 @@ module StdlibOnBuiltin
   private
 
   def require(name)
+    name = StdlibOnBuiltin.replacement(name)
     StdlibOnBuiltin.before_require(name)
     StdlibOnBuiltin.after_require(name, super(name))
   end

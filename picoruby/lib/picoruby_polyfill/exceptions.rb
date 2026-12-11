@@ -1,6 +1,12 @@
 class SecurityError < Exception
 end
 
+class SyntaxError
+  def path
+    @path
+  end
+end
+
 class NoMatchingPatternKeyError < NoMatchingPatternError
   def initialize(message = nil, matchee: self, key: self)
     message.nil? ? super() : super(message)

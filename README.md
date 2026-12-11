@@ -13,6 +13,8 @@ gem "picoruby-polyfill", git: "https://github.com/bash0C7/picoruby-polyfill"
 
 Building PicoRuby and running your app on it are described in the README of picoruby-bundler. On CRuby, this gem changes nothing.
 
+`require "prism"` needs a PicoRuby built with picoruby-bundler's `examples/build_config/host-bundler.rb`, and the prism gem pinned to the version of the Prism in that PicoRuby, as the README of picoruby-bundler describes.
+
 ## Usage
 
 ```
@@ -23,7 +25,13 @@ lists the files that picoruby-bundler and this gem put in front of PicoRuby's `$
 
 ## License
 
-MIT (`LICENSE`), except for two files under the Mozilla Public License 2.0 (`LICENSE.MPL-2.0`):
+MIT (`LICENSE`), except for the following.
+
+One file under the MIT license of the prism gem (`LICENSE.prism`):
+
+- `picoruby/lib/picoruby_polyfill/prism_ffi.rb`, derived from `lib/prism/ffi.rb` of [prism](https://github.com/ruby/prism) 2.1.0
+
+Two files under the Mozilla Public License 2.0 (`LICENSE.MPL-2.0`):
 
 - `picoruby/lib/liboga.rb`, derived from the lexer of [oga](https://github.com/yorickpeterse/oga) 3.4
 - `picoruby/lib/libll.rb`, derived from the driver of [ruby-ll](https://github.com/yorickpeterse/ruby-ll) 2.1.4

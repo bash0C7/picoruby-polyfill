@@ -4,7 +4,7 @@ Where each kind of difference goes, how to trace a difference, and the checks to
 
 ## Layout
 
-This repository is the gem `picoruby-polyfill`. The gem ships `picoruby/lib`, the two license files and `README.md`, as listed in `spec.files` of `picoruby-polyfill.gemspec`.
+This repository is the gem `picoruby-polyfill`. The gem ships `picoruby/lib`, the three license files and `README.md`, as listed in `spec.files` of `picoruby-polyfill.gemspec`.
 
 | Part | Runs on | In the gem | Role |
 | --- | --- | --- | --- |
@@ -20,6 +20,8 @@ On a PicoRuby that has `SQLite3` built in, `StdlibOnBuiltin::POLYFILLS` in `pico
 `require "yaml"` loads `picoruby_polyfill/yaml_dump.rb` and `psych.rb` through the same `POLYFILLS` table. `yaml_dump.rb` defines `Psych.dump`, `Psych.safe_dump`, `Psych.dump_stream`, `Object#to_yaml`, `Object.yaml_tag`, `Set#encode_with`, `Set#init_with` and `Psych::Coder`, and requires `date` as psych does. `yaml_emitter.rb` builds the node tree as `Psych::Visitors::YAMLTree` does and writes it as libyaml's emitter does; `yaml_nonword.rb`, written by `tools/gen_yaml_nonword.rb`, holds the code points of the Basic Multilingual Plane that `[[:word:]]` does not match.
 
 `StdlibOnBuiltin::NAMES` lists the features whose CRuby file is loaded, after the built-in one is required, from the first directory on `$LOAD_PATH` that has it: `time` and `json`. For `json` that file is the json gem's `json.rb`: CRuby's default gem, or the gem a `Gemfile.lock` pins. `picoruby/lib/json/ext/parser.rb` and `picoruby/lib/json/ext/generator.rb` stand for the gem's two C extensions, `JSON::Ext::ParserConfig` and `JSON::Ext::Generator`, so the gem's Ruby files load unchanged. `StdlibOnBuiltin::BEFORE` names the files required before the first `require "json"` or `require "json/common"`: `picoruby_polyfill/json_builtin.rb` removes the constants of the built-in JSON that the gem defines itself. `parser.rb` and `generator.rb` read `JSON::VERSION` and behave as the C extensions of json 2.18, 2.19, 3.0, 3.1 and 3.2 do. `JSON::ResumableParser` of json 3 is not defined.
+
+The prism gem loads its FFI backend, `lib/prism/ffi.rb`, on every engine but CRuby's. `StdlibOnBuiltin::REPLACEMENTS` makes a `require` of a name ending in `prism/ffi` load `picoruby_polyfill/prism_ffi.rb` instead, on a PicoRuby that defines `PrismNative`. That module is defined by picoruby-bundler's `examples/build_config/host-bundler.rb`, which builds the serialization functions of the Prism inside `mruby-compiler` into PicoRuby. `prism_ffi.rb` is `lib/prism/ffi.rb` with the calls into libprism made to `PrismNative`, and raises the errors of the gem's C extension for options of the wrong type. A PicoRuby without `PrismNative` loads the gem's own `lib/prism/ffi.rb`.
 
 `rbconfig` on PicoRuby comes from picoruby-bundler, which writes CRuby's `RbConfig` at `bundle install`. Files here that require `rbconfig`, such as `etc.rb`, use that one.
 
@@ -40,6 +42,8 @@ PICORUBY=<binary> rake test
 `json_common` runs its script in a child interpreter (`RbConfig.ruby` on CRuby, `PICORUBY` on PicoRuby), so that `json/common` is the first json file the process requires. `sqlite3_compat` is not in `NAMES`: it runs only on a PicoRuby built with the picoruby-sqlite3 changes that #22 describes (`PICORUBY=<that binary> ruby test/polyfillability/run.rb sqlite3_compat`). `sqlite3` and `sqlite3_compat` run the sqlite3 gem 2.9.2 on CRuby.
 
 `JSON_VERSION=<version> PICORUBY=<binary> ruby test/polyfillability/run.rb json json_common json_add` runs those tests against an installed json gem of that version (`gem install json -v <version>`). On CRuby the tests call `gem "json", <version>`; for PicoRuby `run.rb` puts the gem's `lib` on `$LOAD_PATH` in the generated `setup.rb`. Without `JSON_VERSION` the tests run the default gem, 2.18.0. The method lists are `json_methods.txt` and `json_add_methods.txt` for 2.18.0 and `json_<major.minor>_methods.txt` and `json_add_2.19_methods.txt` for the other versions, written by `dump_methods.rb`; `json_add` does not run for json 3, which has no `json/add`.
+
+`prism` runs only on a PicoRuby that defines `PrismNative`. On any other, `run.rb` prints `SKIP prism: <reason>` in place of `PASS` or `FAIL`, and the task still exits 0. `REQUIRED_CONSTANTS` in `run.rb` names, for each such test, the constant PicoRuby must define and the reason.
 
 PicoRuby runs each test with the heap size `bundle picoruby exec` gives an app: `PICORUBY_HEAP_SIZE`, or picoruby-bundler's default when it is unset. Each test is stopped after `RUN_TIMEOUT` seconds (default 120). To run some of them, list their names.
 

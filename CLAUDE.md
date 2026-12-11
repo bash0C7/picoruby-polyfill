@@ -16,6 +16,7 @@ Change only this repository. Do not change PicoRuby itself, mruby, or installed 
 | --- | --- |
 | A CRuby standard library or C extension is missing | `picoruby/lib/<feature>.rb`, named after CRuby's feature name |
 | A core class or method behaves differently | `picoruby/lib/picoruby_polyfill/<topic>.rb`, required from `picoruby/lib/picoruby_polyfill.rb` before `private_initialize` |
+| C code that PicoRuby's build leaves out, or C functions no built-in gem exposes to Ruby | An mrbgem in picoruby-bundler, added by its `examples/build_config/host-bundler.rb`, and the Ruby side here. The test names the constant the mrbgem defines in `REQUIRED_CONSTANTS` of `test/polyfillability/run.rb` |
 | The VM semantics, the compiler, or a built-in gem's C code differs | An issue in this repository. The test is skipped with the reason and the issue number in `<name>_unsupported.txt` |
 
 ## Tracing a difference
@@ -35,6 +36,6 @@ Change only this repository. Do not change PicoRuby itself, mruby, or installed 
 
 ## Before a commit
 
-- Run the whole suite with `PICORUBY=<binary> rake test`. The only SKIPs allowed are those with a reason in `<name>_unsupported.txt`.
+- Run the whole suite with `PICORUBY=<binary> rake test`. The only SKIPs allowed are those with a reason in `<name>_unsupported.txt`, and those of a test in `REQUIRED_CONSTANTS` on a binary that lacks its constant.
 - Write no comments in code. Put the reasons in the commit message body. Pass the changed Ruby files to `ruby tools/check_no_comments.rb <file>...` and confirm `0 comments`.
 - Write development tools in Ruby. Read code structure with Prism.

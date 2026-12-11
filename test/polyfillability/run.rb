@@ -6,7 +6,11 @@ ROOT = File.expand_path("../..", DIR)
 PICORUBY = ENV.fetch("PICORUBY", "picoruby")
 TIMEOUT = (ENV["RUN_TIMEOUT"] || "120").to_i
 NOFILE = [256, Process.getrlimit(:NOFILE)[1]]
-NAMES = %w[require_relative ruby2_keywords const_source_location conversion yaml encoding concurrent_engine nokogiri process_system thread cooperative_io monitor stringio strscan pathname digest openssl etc date bigdecimal bigdecimal_math zlib syslog time time_kernel exceptions private_initialize io_wait io_nonblock ruby_constants raise objspace object_space env enumerable errno file_stat argf io file_ops enumerator messages errno_context backtrace exit string_compare ractor sqlite3 json json_common json_add time_core unicode_normalize libll liboga liboga_parse liboga_query liboga_ast]
+NAMES = %w[require_relative ruby2_keywords const_source_location conversion yaml encoding concurrent_engine nokogiri process_system thread cooperative_io monitor stringio strscan pathname digest openssl etc date bigdecimal bigdecimal_math zlib syslog time time_kernel exceptions private_initialize io_wait io_nonblock ruby_constants raise objspace object_space env enumerable errno file_stat argf io file_ops enumerator messages errno_context backtrace exit string_compare ractor sqlite3 json json_common json_add time_core unicode_normalize libll liboga liboga_parse liboga_query liboga_ast prism]
+
+REQUIRED_CONSTANTS = {
+  "prism" => ["PrismNative", "needs a PicoRuby built with picoruby-bundler's examples/build_config/host-bundler.rb, which defines PrismNative"]
+}
 
 SETUP_DIR = File.join(ROOT, "tmp/polyfillability_test")
 
@@ -54,6 +58,11 @@ def run_interpreter(env, *argv)
   [out, err, status]
 end
 
+def picoruby_defines?(constant)
+  _, _, status = run_interpreter({}, PICORUBY, "-e", "exit(defined?(#{constant}) ? 0 : 1)")
+  status.respond_to?(:success?) && status.success?
+end
+
 def read_tokens(path)
   return [] unless File.exist?(path)
   File.readlines(path, chomp: true).reject(&:empty?)
@@ -91,6 +100,13 @@ names.each do |name|
   puts "=" * 72
   puts "== #{name}"
   puts "=" * 72
+
+  constant, reason = REQUIRED_CONSTANTS[name]
+  if constant && !picoruby_defines?(constant)
+    puts "-- RESULT #{name}: SKIP"
+    summary << "SKIP #{name}: #{reason}"
+    next
+  end
 
   c_out, c_err, c_status = run_interpreter({}, RbConfig.ruby, test)
   p_out, p_err, p_status = run_interpreter({"PICO_LOAD_PATH" => $LOAD_PATH.join(":"), "PICO_SETUP" => File.join(SETUP_DIR, "setup.rb"), "PICORUBY_HEAP_SIZE" => ENV.fetch("PICORUBY_HEAP_SIZE", Bundler::Picoruby::DEFAULT_HEAP_SIZE)}, PICORUBY, test)

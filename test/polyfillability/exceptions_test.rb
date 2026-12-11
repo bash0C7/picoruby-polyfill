@@ -553,6 +553,12 @@ check_raises("KeyError#receiver unset", ArgumentError, "no receiver is available
 check_raises("KeyError#key unset", ArgumentError, "no key is available") { KeyError.new("m").key }
 check("KeyError#key with only a key", :k) { KeyError.new("m", key: :k).key }
 check_raises("KeyError#receiver with only a key", ArgumentError, "no receiver is available") { KeyError.new("m", key: :k).receiver }
+check("SyntaxError#path", [nil, "a.rb"]) do
+  error = SyntaxError.new("m")
+  before = error.path
+  error.instance_variable_set(:@path, "a.rb")
+  [before, error.path]
+end
 check("KeyError message", "key not found") { KeyError.new("key not found").message }
 check("KeyError default message", "KeyError") { KeyError.new.message }
 check("KeyError raised with receiver and key", ["x", true]) do
