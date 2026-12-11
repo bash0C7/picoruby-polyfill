@@ -33,7 +33,7 @@ PICORUBY=<binary> rake test
 
 `rake test:polyfillability` runs `bundle install` on this repository's `Gemfile`, which holds this gem and `bundler-picoruby`, and then `test/polyfillability/run.rb`. `run.rb` writes the `setup.rb` that PicoRuby loads from that `Gemfile` with `bundler-picoruby`, as `bundle install` does for an app. To test with a local checkout of picoruby-bundler, run `bundle config set --local local.bundler-picoruby <checkout>`.
 
-`sqlite3_compat` is not in `NAMES`: it runs only on a PicoRuby built with picoruby-sqlite3-compat (`PICORUBY=<that binary> ruby test/polyfillability/run.rb sqlite3_compat`). `sqlite3` and `sqlite3_compat` run the sqlite3 gem 2.9.2 on CRuby.
+`sqlite3_compat` is not in `NAMES`: it runs only on a PicoRuby built with the picoruby-sqlite3 changes that #22 describes (`PICORUBY=<that binary> ruby test/polyfillability/run.rb sqlite3_compat`). `sqlite3` and `sqlite3_compat` run the sqlite3 gem 2.9.2 on CRuby.
 
 Each test is stopped after `RUN_TIMEOUT` seconds (default 120). To run some of them, list their names.
 
