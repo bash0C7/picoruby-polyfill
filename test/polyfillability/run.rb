@@ -6,7 +6,7 @@ ROOT = File.expand_path("../..", DIR)
 PICORUBY = ENV.fetch("PICORUBY", "picoruby")
 TIMEOUT = (ENV["RUN_TIMEOUT"] || "120").to_i
 NOFILE = [256, Process.getrlimit(:NOFILE)[1]]
-NAMES = %w[require_relative ruby2_keywords const_source_location conversion yaml encoding concurrent_engine nokogiri process_system thread cooperative_io monitor stringio strscan pathname digest openssl etc date bigdecimal bigdecimal_math zlib syslog time time_kernel exceptions private_initialize io_wait io_nonblock ruby_constants raise objspace object_space env enumerable errno file_stat argf io file_ops enumerator messages errno_context backtrace string_compare ractor sqlite3 json json_common json_add time_core]
+NAMES = %w[require_relative ruby2_keywords const_source_location conversion yaml encoding concurrent_engine nokogiri process_system thread cooperative_io monitor stringio strscan pathname digest openssl etc date bigdecimal bigdecimal_math zlib syslog time time_kernel exceptions private_initialize io_wait io_nonblock ruby_constants raise objspace object_space env enumerable errno file_stat argf io file_ops enumerator messages errno_context backtrace string_compare ractor sqlite3 json json_common json_add time_core unicode_normalize]
 
 SETUP_DIR = File.join(ROOT, "tmp/polyfillability_test")
 
