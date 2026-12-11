@@ -1,8 +1,6 @@
-Psych.safe_dump: the text is YAML.dump of picoruby-yaml, which has no "---" header and indents sequence entries under their key, so it differs from Psych's; the data round-trips
-Psych.dump: the text is YAML.dump of picoruby-yaml, which has no "---" header, indents sequence entries under their key and quotes differently from Psych's emitter; the data round-trips
-Psych.dump_stream: each document would be YAML.dump of picoruby-yaml, whose text differs from Psych's emitter as for Psych.dump
 Psych.parse: picoruby-yaml parses text straight into Ruby values and builds no Psych::Nodes tree to return
 Psych.parse_stream: picoruby-yaml parses text straight into Ruby values and builds no Psych::Nodes tree to return
 Psych.parse_file: picoruby-yaml parses text straight into Ruby values and builds no Psych::Nodes tree to return
 Psych.parser: picoruby-yaml has no event parser like Psych::Parser to return
 Psych.libyaml_version: PicoRuby's YAML is picoruby-yaml, written without libyaml, so there is no libyaml version to report
+Psych::Exception.name: the module is the YAML that picoruby-yaml defines and Psych aliases, and Module#name reads the name the module was created with, so Psych::BadAlias and Psych::DisallowedClass print as YAML::BadAlias and YAML::DisallowedClass where CRuby prints Psych::BadAlias

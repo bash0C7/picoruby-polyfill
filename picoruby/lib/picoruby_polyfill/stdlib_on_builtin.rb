@@ -17,7 +17,7 @@ module StdlibOnBuiltin
     "json" => %w[picoruby_polyfill/json_builtin],
     "json/common" => %w[picoruby_polyfill/json_builtin]
   }
-  POLYFILLS = {"sqlite3" => %w[picoruby_polyfill/sqlite3_core picoruby_polyfill/sqlite3_pragmas]}
+  POLYFILLS = {"sqlite3" => %w[picoruby_polyfill/sqlite3_core picoruby_polyfill/sqlite3_pragmas], "yaml" => %w[picoruby_polyfill/yaml_dump psych]}
   LOADED = {}
 
   def self.before_require(name)

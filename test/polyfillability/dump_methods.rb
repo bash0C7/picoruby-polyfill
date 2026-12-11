@@ -153,7 +153,7 @@ lists["exceptions"] = cruby("--disable-gems", "-e", EXCEPTIONS) + ["NoMatchingPa
 
 lists["time"] = cruby("--disable-gems", "-e", TIME_ADDED) + ["Kernel#require", "Kernel.require"]
 
-lists["yaml"] = lines_for(Psych)
+lists["yaml"] = lines_for(Psych) + %w[Object#to_yaml Object.yaml_tag Set#encode_with Set#init_with Psych::Exception.name]
 
 lists["json"] = cruby("--disable-gems", "-e", JSON_API)
 

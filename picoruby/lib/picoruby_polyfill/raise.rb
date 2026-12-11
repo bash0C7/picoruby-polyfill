@@ -32,6 +32,10 @@ class Exception
     @__backtrace_given = true
     result
   end
+
+  def instance_variables
+    super - [:@__backtrace_given]
+  end
 end
 
 module Kernel

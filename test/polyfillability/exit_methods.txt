@@ -1,0 +1,12 @@
+Kernel#exit
+Kernel#exit!
+Kernel#abort
+Kernel#at_exit
+Process.exit
+Process.exit!
+Process.abort
+SystemExit.new
+SystemExit#status
+SystemExit#success?
+SystemExit.subclass_raised_uncaught
+Process.uncaught_exception_report

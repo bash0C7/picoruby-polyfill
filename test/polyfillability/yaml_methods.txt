@@ -1,3 +1,5 @@
+Object#to_yaml
+Object.yaml_tag
 Psych.add_builtin_type
 Psych.add_domain_type
 Psych.add_tag
@@ -26,3 +28,6 @@ Psych.safe_load_stream
 Psych.to_json
 Psych.unsafe_load
 Psych.unsafe_load_file
+Set#encode_with
+Set#init_with
+Psych::Exception.name

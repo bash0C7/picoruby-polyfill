@@ -172,7 +172,7 @@ class Thread
       @value = nil
     rescue Exception => e
       @exception = e
-      __report(e) if @report_on_exception
+      __report(e) if @report_on_exception && !(SystemExit === e)
       Thread.main.raise(e) if @abort_on_exception || Thread.abort_on_exception
     end
     Thread.__unregister(@task)
