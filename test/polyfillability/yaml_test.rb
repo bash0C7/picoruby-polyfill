@@ -31,6 +31,54 @@ check("Psych.load with symbolize_names and freeze", [SYMBOLIZED, true]) do
 end
 check("Psych.load of an empty document", [nil, :none]) { [Psych.load(""), Psych.load("", fallback: :none)] }
 
+NESTED = [
+  ["- a:\n  - b\n- c\n", [{ "a" => ["b"] }, "c"]],
+  ["CHAPS:\n  - pa01.re:\n    - ch01.re\n    - ch02.re\n\nAPPENDIX:\n", { "CHAPS" => [{ "pa01.re" => ["ch01.re", "ch02.re"] }], "APPENDIX" => nil }],
+  ["- a: 1\n  b: 2\n- c: 3\n", [{ "a" => 1, "b" => 2 }, { "c" => 3 }]],
+  ["-   a: 1\n    b: 2\n", [{ "a" => 1, "b" => 2 }]],
+  ["- a:\n    - b\n    - c\n  d: 1\n", [{ "a" => ["b", "c"], "d" => 1 }]],
+  ["- a:\n  - b\n  d: 1\n", [{ "a" => ["b"], "d" => 1 }]],
+  ["- a:\n    b:\n      - c\n- d\n", [{ "a" => { "b" => ["c"] } }, "d"]],
+  ["a:\n- x\n- y\nb: 1\n", { "a" => ["x", "y"], "b" => 1 }],
+  ["a: 1\nb:\n  - x\nc:\n  d:\n  - y\n", { "a" => 1, "b" => ["x"], "c" => { "d" => ["y"] } }],
+  ["a:\n- b:\n  - c\n- d\n", { "a" => [{ "b" => ["c"] }, "d"] }],
+  ["- - a\n  - b\n- - c\n", [["a", "b"], ["c"]]],
+  ["- - - a\n    - b\n  - c\n- d\n", [[["a", "b"], "c"], "d"]],
+  ["- - a:\n      - b\n", [[{ "a" => ["b"] }]]],
+  ["k:\n  - a: 1\n    b: 2\n  - c: 3\n", { "k" => [{ "a" => 1, "b" => 2 }, { "c" => 3 }] }],
+  ["k:\n  - - 1\n    - 2\n  - - 3\n", { "k" => [[1, 2], [3]] }],
+  ["a:\n  b:\n    c:\n      d: 1\n    e: 2\n  f: 3\ng: 4\n", { "a" => { "b" => { "c" => { "d" => 1 }, "e" => 2 }, "f" => 3 }, "g" => 4 }],
+  ["- {a: 1}\n- [x, y]\n- {}\n- []\n", [{ "a" => 1 }, ["x", "y"], {}, []]],
+  ["\"a b\":\n  - 1\n'c':\n  - 2\n", { "a b" => [1], "c" => [2] }],
+  ["- \"a\": 1\n  'b': 2\n", [{ "a" => 1, "b" => 2 }]],
+  ["a:\n  -\n    b: 1\n  -\n    - 2\n", { "a" => [{ "b" => 1 }, [2]] }],
+  ["x: &a\n  - 1\n  - 2\ny: *a\n", { "x" => [1, 2], "y" => [1, 2] }],
+  ["base: &b\n  k: 1\nd:\n  <<: *b\n  j: 2\n", { "base" => { "k" => 1 }, "d" => { "k" => 1, "j" => 2 } }],
+  ["- &a\n  k: 1\n- *a\n", [{ "k" => 1 }, { "k" => 1 }]]
+]
+NULLS = [
+  ["PREDEF:\nCHAPS:\n  - ch01.re\n", { "PREDEF" => nil, "CHAPS" => ["ch01.re"] }],
+  ["a: ~\nb: null\nc:\nd: \ne: # comment\n", { "a" => nil, "b" => nil, "c" => nil, "d" => nil, "e" => nil }],
+  ["- \n- x\n-\n", [nil, "x", nil]],
+  ["- ~\n- null\n- Null\n- NULL\n-\n", [nil, nil, nil, nil, nil]],
+  ["- a:\n  b:\n  c:\n", [{ "a" => nil, "b" => nil, "c" => nil }]],
+  ["- a:\n- b:\n", [{ "a" => nil }, { "b" => nil }]],
+  ["a:\n  - x\n  -\n  - z\n", { "a" => ["x", nil, "z"] }],
+  ["- a\n- b: \n  - c\n", ["a", { "b" => ["c"] }]]
+]
+SPACED = [
+  ["a:\n\n  # c\n  b: 1\n\n  # d\n\n  c:\n\n    - x\n\n    # e\n    - y\n", { "a" => { "b" => 1, "c" => ["x", "y"] } }],
+  ["- a: 1\n\n  # c\n  b: 2\n\n# d\n- c: 3\n", [{ "a" => 1, "b" => 2 }, { "c" => 3 }]],
+  ["- a: 1 # c\n  b: 2 # d\n", [{ "a" => 1, "b" => 2 }]],
+  ["# top\n- a # c\n# mid\n- b\n", ["a", "b"]]
+]
+
+check("Psych.safe_load reads block collections nested in sequences and mappings", NESTED.map { |_, value| value }) { NESTED.map { |doc, _| Psych.safe_load(doc, aliases: true) } }
+check("Psych.safe_load reads empty values as nil", NULLS.map { |_, value| value }) { NULLS.map { |doc, _| Psych.safe_load(doc) } }
+check("Psych.safe_load skips blank lines and comments between entries", SPACED.map { |_, value| value }) { SPACED.map { |doc, _| Psych.safe_load(doc) } }
+check("Psych.unsafe_load reads nested block collections and empty values", (NESTED + NULLS).map { |_, value| value }) { (NESTED + NULLS).map { |doc, _| Psych.unsafe_load(doc) } }
+check("Psych.load_stream reads nested block collections and empty values", [[{ "a" => ["b"] }, "c"], { "k" => nil }]) { Psych.load_stream("- a:\n  - b\n- c\n---\nk:\n") }
+
 check("Psych.load_stream splits on document markers", [[1, 2], ["foo", "bar"], [{ "a" => 1 }, { "b" => ["x"] }]]) do
   [Psych.load_stream("--- 1\n--- 2\n"), Psych.load_stream("--- foo\n...\n--- bar\n..."), Psych.load_stream("a: 1\n---\nb:\n  - x\n")]
 end

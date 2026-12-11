@@ -208,6 +208,87 @@ module YAML
     parse_value(line)
   end
 
+  def self.parse(yaml_string)
+    lines = []
+    yaml_string.split("\n").each do |line|
+      text = line.strip
+      next if text.empty? || text.start_with?("#")
+      lines << [count_leading_spaces(line), text]
+    end
+    return nil if lines.empty?
+    pos = [0]
+    node = block_node(lines, pos, {})
+    raise SyntaxError, "could not parse line #{lines[pos[0]][1].inspect}" if pos[0] < lines.size
+    node
+  end
+
+  def self.dash?(text)
+    text == "-" || text.start_with?("- ")
+  end
+
+  def self.block_key?(text)
+    first = text.getbyte(0)
+    first != 91 && first != 123 && mapping_item?(text)
+  end
+
+  def self.block_node(lines, pos, anchors)
+    text = lines[pos[0]][1]
+    if dash?(text)
+      block_seq(lines, pos, anchors)
+    elsif block_key?(text)
+      block_map(lines, pos, anchors)
+    else
+      pos[0] += 1
+      parse_value(text, anchors)
+    end
+  end
+
+  def self.block_child(lines, pos, anchors, indent, dash_ok, name)
+    pos[0] += 1
+    node = nil
+    if pos[0] < lines.size
+      next_indent, next_text = lines[pos[0]]
+      if indent < next_indent || (dash_ok && indent == next_indent && dash?(next_text))
+        node = block_node(lines, pos, anchors)
+      end
+    end
+    anchors[name] = node if name
+    node
+  end
+
+  def self.block_seq(lines, pos, anchors)
+    indent = lines[pos[0]][0]
+    list = []
+    while pos[0] < lines.size && lines[pos[0]][0] == indent && dash?(lines[pos[0]][1])
+      text = lines[pos[0]][1]
+      rest = text.byteslice(1, text.bytesize - 1).to_s.strip
+      name = anchor_only(rest)
+      if rest.empty? || rest.start_with?("#") || name
+        list << block_child(lines, pos, anchors, indent, false, name)
+      else
+        lines[pos[0]] = [indent + text.bytesize - rest.bytesize, rest]
+        list << block_node(lines, pos, anchors)
+      end
+    end
+    list
+  end
+
+  def self.block_map(lines, pos, anchors)
+    indent = lines[pos[0]][0]
+    hash = {}
+    while pos[0] < lines.size && lines[pos[0]][0] == indent && !dash?(lines[pos[0]][1]) && block_key?(lines[pos[0]][1])
+      key, value = split_key_value(lines[pos[0]][1])
+      name = anchor_only(value)
+      if value.nil? || value.empty? || value.start_with?("#") || name
+        assign(hash, key, block_child(lines, pos, anchors, indent, true, name))
+      else
+        assign(hash, key, parse_value(value, anchors))
+        pos[0] += 1
+      end
+    end
+    hash
+  end
+
   def self.marker?(line, marker)
     line.start_with?(marker) && (line.size == 3 || line[3] == " " || line[3] == "\n")
   end
@@ -227,7 +308,7 @@ module YAML
     end
   end
 
-  private_class_method :document, :symbolize, :freeze_tree, :stream, :top_value, :marker?, :json
+  private_class_method :document, :symbolize, :freeze_tree, :stream, :top_value, :block_node, :block_child, :block_seq, :block_map, :block_key?, :dash?, :marker?, :json
 end
 
 Psych = YAML
