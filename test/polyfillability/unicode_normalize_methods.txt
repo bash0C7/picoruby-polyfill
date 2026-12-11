@@ -1,0 +1,4 @@
+String#unicode_normalize
+String#unicode_normalize!
+String#unicode_normalized?
+Encoding::UNICODE_VERSION
