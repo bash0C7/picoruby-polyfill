@@ -125,6 +125,33 @@ class Thread
       @registry.size > 1
     end
 
+    def __root?
+      current = Task.current
+      !Task.list.any? { |task| task.equal?(current) }
+    end
+
+    def __idle
+      Task.pass
+      __sleep_native 0.001
+    end
+
+    def __root_wait(limit_ms = nil)
+      started = Task.tick
+      until yield
+        return false if limit_ms && ((Task.tick - started) & 0xFFFFFFFF) >= limit_ms
+        __idle
+      end
+      true
+    end
+
+    def __take(queue, timeout_ms = nil)
+      timeout_ms.nil? ? queue.pop : queue.pop(timeout_ms: timeout_ms)
+    rescue RuntimeError => e
+      ::Kernel.raise unless e.message == "blocking pop can only be called from within a task"
+      return nil unless __root_wait(timeout_ms) { !queue.empty? || queue.closed? }
+      queue.pop(true)
+    end
+
     def __start_main
       @main = __adopt(Task.get("main") || Task.current)
     end
@@ -160,6 +187,7 @@ class Thread
     @task = task
     @report_on_exception = Thread.report_on_exception
     @root_fiber = Fiber.current if task.equal?(Task.current)
+    @root = Thread.__root?
   end
 
   def __run(args, blk)
@@ -187,10 +215,13 @@ class Thread
     @sleeping = true
     @woken = false
     begin
-      if timeout.nil?
-        sleep
+      if Thread.__root?
+        limit_ms = timeout && (timeout * 1000).ceil
+        Thread.__root_wait(limit_ms) { @woken }
+      elsif timeout.nil?
+        __sleep_native
       else
-        sleep timeout
+        __sleep_native timeout
       end
     ensure
       @sleeping = false
@@ -352,7 +383,7 @@ class Thread
         @task.join
       rescue RuntimeError => e
         ::Kernel.raise unless e.message == "join can only be called from running task"
-        Task.run while @task.status != :DORMANT
+        Thread.__root_wait { !alive? }
       end
     else
       started = Task.tick
@@ -402,8 +433,10 @@ class Thread
     ::Kernel.raise ThreadError, "killed thread" unless alive?
     if @sleeping
       @woken = true
-      @task.suspend
-      @task.resume
+      unless @root
+        @task.suspend
+        @task.resume
+      end
     end
     self
   end
@@ -432,7 +465,7 @@ class Thread
 
     def lock
       raise ThreadError, "deadlock; recursive locking" if owned?
-      @token.pop
+      Thread.__take(@token)
       @owner = Task.current
       self
     end
@@ -506,9 +539,9 @@ class Thread
       woken = nil
       begin
         if timeout.nil?
-          woken = waiter.pop
+          woken = Thread.__take(waiter)
         else
-          woken = waiter.pop(timeout_ms: (timeout * 1000).ceil)
+          woken = Thread.__take(waiter, (timeout * 1000).ceil)
         end
       ensure
         @waiters.delete(waiter)
@@ -613,9 +646,9 @@ class Thread
         end
         raise ThreadError, "queue empty" if holder.nil?
       elsif timeout.nil?
-        holder = @items.pop
+        holder = Thread.__take(@items)
       else
-        holder = @items.pop(timeout_ms: (timeout * 1000).ceil)
+        holder = Thread.__take(@items, (timeout * 1000).ceil)
       end
       holder ? holder[0] : NONE
     end
@@ -664,9 +697,9 @@ class Thread
           raise ThreadError, "queue full"
         end
       elsif timeout.nil?
-        slot = @slots.pop
+        slot = Thread.__take(@slots)
       else
-        slot = @slots.pop(timeout_ms: (timeout * 1000).ceil)
+        slot = Thread.__take(@slots, (timeout * 1000).ceil)
       end
       unless slot
         raise ClosedQueueError, "queue closed" if closed?
@@ -753,3 +786,21 @@ Mutex = Thread::Mutex
 ConditionVariable = Thread::ConditionVariable
 Queue = Thread::Queue
 SizedQueue = Thread::SizedQueue
+
+module Kernel
+  alias __sleep_native sleep
+
+  def sleep(*args)
+    duration = args[0]
+    return __sleep_native(*args) unless args.size < 2 && (duration.nil? || (duration.is_a?(Numeric) && duration >= 0)) && Thread.__root?
+    started = Task.tick
+    Thread.current.__sleep(duration)
+    ((Task.tick - started) / 1000.0).round
+  rescue ArgumentError, TypeError => e
+    e.set_backtrace(caller)
+    ::Kernel.raise e
+  end
+
+  module_function :sleep
+  private :__sleep_native
+end

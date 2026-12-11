@@ -230,5 +230,18 @@ check("MonitorMixin#synchronize across threads", [:a, :b]) do
   second = Thread.new { shared.synchronize { log << :b; :b } }
   [first.value, second.value]
 end
+at_exit do
+  monitor = Monitor.new
+  condition = monitor.new_cond
+  Thread.new { sleep 0.02; monitor.synchronize { condition.signal } }
+  check("MonitorMixin::ConditionVariable#wait in at_exit waits for a signal", :woke) { monitor.synchronize { condition.wait; :woke } }
+  check("MonitorMixin::ConditionVariable#wait with timeout in at_exit expires", true) { monitor.synchronize { condition.wait(0.02) }; true }
+  monitor_holder = Thread.new { monitor.synchronize { sleep 0.05 } }
+  Thread.pass
+  sleep 0.01
+  check("Monitor#enter in at_exit waits for a Thread to leave", true) { monitor.synchronize { true } }
+  monitor_holder.join
+  exit($check_failures == 0 ? 0 : 1)
+end
 
 check_finish

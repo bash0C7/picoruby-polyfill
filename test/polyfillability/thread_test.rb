@@ -455,6 +455,96 @@ at_exit do
   check("Thread#value in at_exit after expired join with timeout", 1) { ae_thread3.value }
 
   check_raises("Thread#join in at_exit re-raises the thread exception", ArgumentError, "at_exit bad") { Thread.new { raise ArgumentError, "at_exit bad" }.join }
+
+  idle_queue = Queue.new
+  idle_pool = Array.new(2) { Thread.new(idle_queue) { |queue| while queue.pop; end } }
+  check("Thread#join in at_exit while Threads wait in Queue#pop", true) { Thread.new { 1 }.join.is_a?(Thread) }
+  check("Thread#value in at_exit while Threads wait in Queue#pop", 2) { Thread.new { 2 }.value }
+  check("Thread#join with timeout in at_exit while Threads wait in Queue#pop", true) { Thread.new { 3 }.join(5).is_a?(Thread) }
+  check("Thread#join with timeout in at_exit expires while Threads wait in Queue#pop", nil) { Thread.new { sleep 0.3 }.join(0.01) }
+  check_raises("Thread#join in at_exit re-raises while Threads wait in Queue#pop", ArgumentError, "pool bad") do
+    Thread.report_on_exception = false
+    Thread.new { raise ArgumentError, "pool bad" }.join
+  end
+  idle_pool.size.times { idle_queue.push(nil) }
+  check("Thread#join in at_exit joins the Threads that waited in Queue#pop", [true, true]) { idle_pool.map { |thread| thread.join.equal?(thread) } }
+
+  check("Queue#pop in at_exit waits for a Thread", :queued) do
+    queue = Queue.new
+    Thread.new { sleep 0.02; queue.push(:queued) }
+    queue.pop
+  end
+  check("Queue#pop with timeout in at_exit expires", nil) { Queue.new.pop(timeout: 0.02) }
+  check("Queue#pop with timeout in at_exit waits for a Thread", :late) do
+    queue = Queue.new
+    Thread.new { sleep 0.02; queue.push(:late) }
+    queue.pop(timeout: 5)
+  end
+  check("Queue#pop in at_exit returns nil when a Thread closes the queue", nil) do
+    queue = Queue.new
+    Thread.new { sleep 0.02; queue.close }
+    queue.pop
+  end
+  check("SizedQueue#push in at_exit waits for a Thread to make room", [1, 2]) do
+    queue = SizedQueue.new(1)
+    queue.push(1)
+    Thread.new { sleep 0.02; queue.pop }
+    queue.push(2)
+    [1, queue.pop]
+  end
+  check("Mutex#lock in at_exit waits for a Thread to unlock", true) do
+    mutex = Mutex.new
+    holder = Thread.new { mutex.synchronize { sleep 0.05 } }
+    Thread.pass
+    sleep 0.01
+    mutex.lock
+    mutex.unlock
+    holder.join.equal?(holder)
+  end
+  check("ConditionVariable#wait in at_exit waits for a signal", true) do
+    mutex = Mutex.new
+    cond = ConditionVariable.new
+    Thread.new { sleep 0.02; mutex.synchronize { cond.signal } }
+    mutex.synchronize { cond.wait(mutex).is_a?(Integer) }
+  end
+  check("ConditionVariable#wait with timeout in at_exit expires", nil) do
+    mutex = Mutex.new
+    mutex.synchronize { ConditionVariable.new.wait(mutex, 0.02) }
+  end
+  check("Thread.stop in at_exit returns after Thread#wakeup", nil) do
+    current = Thread.current
+    Thread.new { sleep 0.02; current.wakeup }
+    Thread.stop
+  end
+  check("Mutex#sleep in at_exit returns after Thread#run", true) do
+    mutex = Mutex.new
+    current = Thread.current
+    Thread.new { sleep 0.02; current.run }
+    mutex.synchronize { mutex.sleep.is_a?(Integer) }
+  end
+  check("Kernel#sleep in at_exit lets Threads run", [:ran]) do
+    ran = []
+    Thread.new { ran << :ran }
+    sleep 0.05
+    ran
+  end
+  check("Kernel#sleep in at_exit returns the rounded seconds", 0) { sleep 0.01 }
+  check("IO#read in at_exit waits for a Thread to write", "payload") do
+    reader, writer = IO.pipe
+    Thread.new { sleep 0.02; writer.write("payload"); writer.close }
+    reader.read
+  end
+  check("IO#gets in at_exit waits for a Thread to write", "line\n") do
+    reader, writer = IO.pipe
+    Thread.new { sleep 0.02; writer.puts("line"); writer.close }
+    reader.gets
+  end
+  check("IO.select in at_exit waits for a Thread to write", true) do
+    reader, writer = IO.pipe
+    Thread.new { sleep 0.02; writer.write("x") }
+    IO.select([reader], nil, nil, 5).is_a?(Array)
+  end
+  check("Process.detach value in at_exit", true) { Process.detach(spawn("true")).value.success? }
   exit($check_failures == 0 ? 0 : 1)
 end
 
