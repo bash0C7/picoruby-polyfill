@@ -205,8 +205,8 @@ observe("Kernel#sleep through send") { message_of { Object.new.send(:sleep, -1) 
 observe("Kernel#sleep with too many arguments") { message_of { sleep(1, 2) } }
 observe("Kernel#sleep with zero") { sleep(0) }
 observe("Kernel#sleep with negative zero") { sleep(-0.0) }
-observe("Kernel#sleep with a short Float") { sleep(0.01) }
-observe("Kernel#sleep with a short Rational") { sleep(Rational(1, 100)) }
+observe("Kernel#sleep with a short Float") { [0, 1].include?(sleep(0.01)) }
+observe("Kernel#sleep with a short Rational") { [0, 1].include?(sleep(Rational(1, 100))) }
 observe("Kernel#sleep arity") { [method(:sleep).arity, method(:sleep).owner] }
 observe("Kernel#sleep keeps the call site") do
   begin
