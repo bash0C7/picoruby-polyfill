@@ -201,7 +201,7 @@ module YAML
     lines = text.lines.reject { |line| line.strip.empty? || line.strip.start_with?("#") }
     return parse(text) unless lines.size == 1
     line = lines[0].strip
-    return parse(text) if line == "-" || line.start_with?("- ")
+    return parse(text) if line == "-" || line.start_with?("- ") || block_scalar_header(line)
     quoted = line.size > 1 && (line[0] == "\"" || line[0] == "'") && line[-1] == line[0]
     return parse_value(line) if quoted || line.start_with?("[") || line.start_with?("{")
     return parse(text) if line.include?(": ") || line.end_with?(":")
@@ -209,17 +209,24 @@ module YAML
   end
 
   def self.parse(yaml_string)
-    lines = []
-    yaml_string.split("\n").each do |line|
-      text = line.strip
-      next if text.empty? || text.start_with?("#")
-      lines << [count_leading_spaces(line), text]
-    end
+    lines = node_lines(yaml_string)
     return nil if lines.empty?
-    pos = [0]
-    node = block_node(lines, pos, {})
+    pos = [0, yaml_string, nil]
+    node = block_node(lines, pos, {}, -1)
     raise SyntaxError, "could not parse line #{lines[pos[0]][1].inspect}" if pos[0] < lines.size
     node
+  end
+
+  def self.node_lines(yaml_string)
+    raw = yaml_string.lines
+    lines = []
+    i = 0
+    while i < raw.size
+      text = raw[i].strip
+      lines << [count_leading_spaces(raw[i]), text, i] unless text.empty? || text.start_with?("#")
+      i += 1
+    end
+    lines
   end
 
   def self.dash?(text)
@@ -231,16 +238,107 @@ module YAML
     first != 91 && first != 123 && mapping_item?(text)
   end
 
-  def self.block_node(lines, pos, anchors)
+  def self.block_node(lines, pos, anchors, parent)
     text = lines[pos[0]][1]
     if dash?(text)
       block_seq(lines, pos, anchors)
     elsif block_key?(text)
       block_map(lines, pos, anchors)
+    elsif (header = block_scalar_header(text))
+      block_scalar(lines, pos, anchors, header, parent)
     else
       pos[0] += 1
       parse_value(text, anchors)
     end
+  end
+
+  def self.block_scalar_header(value)
+    name = nil
+    if value.getbyte(0) == 38
+      parts = value.split(" ", 2)
+      name = parts[0].byteslice(1, parts[0].bytesize - 1).to_s
+      value = parts[1].to_s.lstrip
+    end
+    first = value.getbyte(0)
+    return nil unless first == 124 || first == 62
+    chomp = 0
+    increment = 0
+    i = 1
+    n = value.bytesize
+    while i < n
+      c = value.getbyte(i)
+      if (c == 43 || c == 45) && chomp == 0
+        chomp = c == 43 ? 1 : -1
+      elsif 49 <= c && c <= 57 && increment == 0
+        increment = c - 48
+      else
+        break
+      end
+      i += 1
+    end
+    rest = value.byteslice(i, n - i).to_s.lstrip
+    return nil unless rest.empty? || rest.getbyte(0) == 35
+    [first == 124, chomp, increment, name]
+  end
+
+  def self.block_scalar(lines, pos, anchors, header, parent)
+    literal, chomp, increment, name = header
+    entry = lines[pos[0]]
+    raw = (pos[2] ||= pos[1].lines)
+    indent = 0
+    indent = 0 <= parent ? parent + increment : increment if 0 < increment
+    i, column, breaks, max_indent = block_scalar_breaks(raw, entry[2] + 1, indent, 0)
+    if indent == 0
+      indent = max_indent
+      indent = parent + 1 if indent < parent + 1
+      indent = 1 if indent < 1
+    end
+    string = ""
+    leading_break = ""
+    leading_blank = false
+    while i < raw.size && column == indent
+      line = raw[i]
+      content = line.chomp
+      rest = content.byteslice(column, content.bytesize - column).to_s
+      first = rest.getbyte(0)
+      trailing_blank = first == 32 || first == 9
+      if !literal && leading_break == "\n" && !leading_blank && !trailing_blank
+        string << " " if breaks.empty?
+      else
+        string << leading_break
+      end
+      string << breaks
+      leading_blank = trailing_blank
+      string << rest
+      leading_break = content.bytesize < line.bytesize ? "\n" : ""
+      i += 1
+      i, column, breaks, max_indent = block_scalar_breaks(raw, i, indent, max_indent)
+    end
+    string << leading_break unless chomp < 0
+    string << breaks if 0 < chomp
+    pos[0] += 1 while pos[0] < lines.size && lines[pos[0]][2] < i
+    anchors[name] = string if name
+    string
+  end
+
+  def self.block_scalar_breaks(raw, i, indent, max_indent)
+    breaks = ""
+    while i < raw.size
+      line = raw[i]
+      content = line.chomp
+      n = content.bytesize
+      column = 0
+      column += 1 while column < n && (indent == 0 || column < indent) && content.getbyte(column) == 32
+      max_indent = column if max_indent < column
+      if (indent == 0 || column < indent) && content.getbyte(column) == 9
+        raise SyntaxError, "found a tab character where an indentation space is expected while scanning a block scalar at line #{i + 1} column #{column + 1}"
+      end
+      return [i, column, breaks, max_indent] if column < n
+      return [raw.size, column, breaks, max_indent] if n == line.bytesize
+      breaks << "\n"
+      i += 1
+    end
+    [i, 0, breaks, max_indent]
   end
 
   def self.block_child(lines, pos, anchors, indent, dash_ok, name)
@@ -248,8 +346,8 @@ module YAML
     node = nil
     if pos[0] < lines.size
       next_indent, next_text = lines[pos[0]]
-      if indent < next_indent || (dash_ok && indent == next_indent && dash?(next_text))
-        node = block_node(lines, pos, anchors)
+      if indent < next_indent || (indent == next_indent && ((dash_ok && dash?(next_text)) || block_scalar_header(next_text)))
+        node = block_node(lines, pos, anchors, indent)
       end
     end
     anchors[name] = node if name
@@ -266,8 +364,9 @@ module YAML
       if rest.empty? || rest.start_with?("#") || name
         list << block_child(lines, pos, anchors, indent, false, name)
       else
-        lines[pos[0]] = [indent + text.bytesize - rest.bytesize, rest]
-        list << block_node(lines, pos, anchors)
+        entry = lines[pos[0]]
+        lines[pos[0]] = [indent + text.bytesize - rest.bytesize, rest, entry[2]]
+        list << block_node(lines, pos, anchors, indent)
       end
     end
     list
@@ -281,6 +380,8 @@ module YAML
       name = anchor_only(value)
       if value.nil? || value.empty? || value.start_with?("#") || name
         assign(hash, key, block_child(lines, pos, anchors, indent, true, name))
+      elsif (header = block_scalar_header(value))
+        assign(hash, key, block_scalar(lines, pos, anchors, header, indent))
       else
         assign(hash, key, parse_value(value, anchors))
         pos[0] += 1
@@ -308,7 +409,7 @@ module YAML
     end
   end
 
-  private_class_method :document, :symbolize, :freeze_tree, :stream, :top_value, :block_node, :block_child, :block_seq, :block_map, :block_key?, :dash?, :marker?, :json
+  private_class_method :document, :symbolize, :freeze_tree, :stream, :top_value, :node_lines, :block_node, :block_scalar_header, :block_scalar, :block_scalar_breaks, :block_child, :block_seq, :block_map, :block_key?, :dash?, :marker?, :json
 end
 
 Psych = YAML

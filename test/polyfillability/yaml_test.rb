@@ -81,6 +81,74 @@ check("Psych.safe_load skips blank lines and comments between entries", SPACED.m
 check("Psych.unsafe_load reads nested block collections and empty values", (NESTED + NULLS).map { |_, value| value }) { (NESTED + NULLS).map { |doc, _| Psych.unsafe_load(doc) } }
 check("Psych.load_stream reads nested block collections and empty values", [[{ "a" => ["b"] }, "c"], { "k" => nil }]) { Psych.load_stream("- a:\n  - b\n- c\n---\nk:\n") }
 
+BLOCK_SCALARS = [
+  ["a: |\n  x\n  y\n", { "a" => "x\ny\n" }],
+  ["a: >\n  x\n  y\n\n  z\n", { "a" => "x y\nz\n" }],
+  ["a: |-\n  x\n\n", { "a" => "x" }],
+  ["a: |+\n  x\n\n\nb: 1\n", { "a" => "x\n\n\n", "b" => 1 }],
+  ["a: >-\n  x\n  y\n", { "a" => "x y" }],
+  ["a: >+\n  x\n\n", { "a" => "x\n\n" }],
+  ["a: |2\n    x\n  y\n", { "a" => "  x\ny\n" }],
+  ["a: |-2\n    x\n  y\n", { "a" => "  x\ny" }],
+  ["a: >2-\n   x\n  y\n", { "a" => " x\ny" }],
+  ["a: >\n  x\n    y\n  z\n", { "a" => "x\n  y\nz\n" }],
+  ["a: >\n  x\n\n    y\n\n  z\n", { "a" => "x\n\n  y\n\nz\n" }],
+  ["a: >\n  x\n\n\n  y\n", { "a" => "x\n\ny\n" }],
+  ["a: >\n  x \n  y\n", { "a" => "x  y\n" }],
+  ["a: |\n  # not a comment\n  x\n# a comment\nb: 1\n", { "a" => "# not a comment\nx\n", "b" => 1 }],
+  ["- |\n  x\n- >-\n  y\n  z\n", ["x\n", "y z"]],
+  ["- a: |\n    x\n  b: 1\n", [{ "a" => "x\n", "b" => 1 }]],
+  ["- - |\n    x\n  - y\n", [["x\n", "y"]]],
+  ["- |+\n  x\n\n- y\n", ["x\n\n", "y"]],
+  ["--- |\n  x\n", "x\n"],
+  ["|\n x\n", "x\n"],
+  ["--- >\n  a\n  b\n", "a b\n"],
+  ["|", ""],
+  ["--- |-\n", ""],
+  ["a: |\nb: 1\n", { "a" => "", "b" => 1 }],
+  ["a: |+\n\nb: 1\n", { "a" => "\n", "b" => 1 }],
+  ["a: >\n\n  x\n", { "a" => "\nx\n" }],
+  ["a: |\n\n  x\n", { "a" => "\nx\n" }],
+  ["a: | # c\n  x\n", { "a" => "x\n" }],
+  ["a: |#c\n  x\n", { "a" => "x\n" }],
+  ["a: |+# c\n  x\n", { "a" => "x\n" }],
+  ["a: |#\n", { "a" => "" }],
+  ["a:\n|\n x\n", { "a" => "x\n" }],
+  ["-\n|\n x\n", ["x\n"]],
+  ["a: |\n  x\n  \ty\n", { "a" => "x\n\ty\n" }],
+  ["a: |\n  x", { "a" => "x" }],
+  ["a: |\n  x\n     \n  y\n", { "a" => "x\n   \ny\n" }],
+  ["a: |\n    x\n  \n    y\n", { "a" => "x\n\ny\n" }],
+  ["a: |\n  x\ty\n", { "a" => "x\ty\n" }],
+  ["a: |\r\n  x\r\n  y\r\n", { "a" => "x\ny\n" }],
+  ["a: |\n  x\n\n\n", { "a" => "x\n" }],
+  ["a: >\n  x\n  y\n\n\n", { "a" => "x y\n" }],
+  ["a:\n  b: >\n    one\n    two\n  c: d\n", { "a" => { "b" => "one two\n", "c" => "d" } }],
+  ["a:\n  b: |\n    x\n  c: 1\nd: 2\n", { "a" => { "b" => "x\n", "c" => 1 }, "d" => 2 }],
+  ["key:\n  |\n   x\n", { "key" => "x\n" }],
+  ["a: |\n  日本語\n  テキスト\n", { "a" => "日本語\nテキスト\n" }],
+  ["a: &x |\n  t\nb: *x\n", { "a" => "t\n", "b" => "t\n" }]
+]
+
+check("Psych.safe_load reads literal and folded block scalars", BLOCK_SCALARS.map { |_, value| value }) { BLOCK_SCALARS.map { |doc, _| Psych.safe_load(doc, aliases: true) } }
+check("Psych.unsafe_load reads literal and folded block scalars", BLOCK_SCALARS.map { |_, value| value }) { BLOCK_SCALARS.map { |doc, _| Psych.unsafe_load(doc) } }
+check("Psych.load reads literal and folded block scalars", BLOCK_SCALARS.map { |_, value| value }) { BLOCK_SCALARS.map { |doc, _| Psych.load(doc, aliases: true) } }
+check("Psych.safe_load raises SyntaxError for a tab where a block scalar expects indentation", Array.new(4, "Psych::SyntaxError")) do
+  ["a: |\n\t\n", "a: |\n  x\n\t\n", "a: >\n  \tx\n  y\n", "a: |\n \t\n  x\n"].map do |doc|
+    begin
+      Psych.safe_load(doc)
+      "no error"
+    rescue StandardError => e
+      e.class.name.sub("YAML::", "Psych::")
+    end
+  end
+end
+check("Psych.load_stream reads block scalars in each document", ["a\n", "b c\n"]) { Psych.load_stream("--- |\n  a\n--- >\n  b\n  c\n") }
+check("Psych.load reads back the block scalars Psych.dump writes", [["x\ny", "x\ny\n", "x\ny\n\n", "  lead\nb", ("word " * 30).strip]]) do
+  values = ["x\ny", "x\ny\n", "x\ny\n\n", "  lead\nb", ("word " * 30).strip]
+  [Psych.load(Psych.dump(values, line_width: 30))]
+end
+
 check("Psych.load_stream splits on document markers", [[1, 2], ["foo", "bar"], [{ "a" => 1 }, { "b" => ["x"] }]]) do
   [Psych.load_stream("--- 1\n--- 2\n"), Psych.load_stream("--- foo\n...\n--- bar\n..."), Psych.load_stream("a: 1\n---\nb:\n  - x\n")]
 end
