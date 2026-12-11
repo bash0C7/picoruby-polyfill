@@ -55,6 +55,42 @@ TIME_ADDED = <<~'RUBY'
   puts Time.singleton_methods(false).select { |n| in_time_rb.(Time.method(n)) }.map { |n| "Time.#{n}" }
 RUBY
 
+JSON_API = <<~'RUBY'
+  require "json"
+  lines = JSON.singleton_methods.reject { |n| n.start_with?("_") }.map { |n| "JSON.#{n}" }
+  %w[JSON::Coder JSON::Fragment JSON::Ext::Generator::State JSON::Ext::ParserConfig JSON::Ext::Parser JSON::GeneratorError JSON::ParserError JSON::ParserOptions].each do |name|
+    klass = Object.const_get(name)
+    methods = klass.instance_methods(false)
+    methods = %i[json json= to_json] & methods if name == "JSON::Fragment"
+    methods.each { |n| lines << "#{name}##{n}" }
+    singleton = name == "JSON::Fragment" ? [] : klass.singleton_methods(false)
+    singleton.each { |n| lines << "#{name}.#{n}" }
+  end
+  JSON::Ext::Generator::GeneratorMethods.constants.each { |c| lines << "JSON::Ext::Generator::GeneratorMethods::#{c}#to_json" }
+  lines.concat(%w[Kernel#j Kernel#jj Kernel#JSON])
+  puts lines
+RUBY
+
+JSON_ADD = <<~'RUBY'
+  require "rbconfig"
+  gems = File.join(RbConfig::CONFIG["rubylibprefix"], "gems", RbConfig::CONFIG["ruby_version"], "gems")
+  %w[ostruct bigdecimal].each do |name|
+    $LOAD_PATH << File.join(gems, Dir.children(gems).select { |n| n.start_with?("#{name}-") }.sort.last, "lib")
+  end
+  require "json/add/core"
+  %w[bigdecimal complex ostruct rational set].each { |name| require "json/add/#{name}" }
+  from_add = ->(method) { method.source_location&.first.to_s.include?("/json/add/") }
+  [Date, DateTime, Time, Range, Regexp, Rational, Complex, Set, Symbol, String, Struct, Exception, OpenStruct, BigDecimal].each do |klass|
+    klass.instance_methods(false).select { |n| from_add.(klass.instance_method(n)) }.each { |n| puts "#{klass.name}##{n}" }
+    klass.singleton_methods(false).select { |n| from_add.(klass.method(n)) }.each { |n| puts "#{klass.name}.#{n}" }
+  end
+  require "json/generic_object"
+  [JSON::GenericObject].each do |klass|
+    klass.instance_methods(false).each { |n| puts "#{klass.name}##{n}" }
+    klass.singleton_methods(false).each { |n| puts "#{klass.name}.#{n}" }
+  end
+RUBY
+
 def lines_for(mod, extra_modules: [], private_names: [])
   out = []
   ([mod] + extra_modules).each do |m|
@@ -110,6 +146,10 @@ lists["exceptions"] = cruby("--disable-gems", "-e", EXCEPTIONS) + ["NoMatchingPa
 lists["time"] = cruby("--disable-gems", "-e", TIME_ADDED) + ["Kernel#require", "Kernel.require"]
 
 lists["yaml"] = lines_for(Psych)
+
+lists["json"] = cruby("--disable-gems", "-e", JSON_API)
+
+lists["json_add"] = cruby("--disable-gems", "-e", JSON_ADD)
 
 parts = { "bigdecimal" => %w[bigdecimal bigdecimal_math] }
 parts.each do |name, tests|

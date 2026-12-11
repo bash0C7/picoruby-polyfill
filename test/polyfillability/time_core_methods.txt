@@ -1,0 +1,3 @@
+Time#tv_nsec
+Time#tv_sec
+Time#tv_usec

@@ -17,7 +17,9 @@ picoruby-bundler (https://github.com/bash0C7/picoruby-bundler) loads the gem on 
 
 On a PicoRuby that has `SQLite3` built in, `StdlibOnBuiltin::POLYFILLS` in `picoruby_polyfill/stdlib_on_builtin.rb` makes `require "sqlite3"` load `sqlite3_core.rb` and `sqlite3_pragmas.rb`, which bring the built-in SQLite3 to the behavior of the sqlite3 gem 2.9.2. A PicoRuby without `SQLite3` raises `LoadError` on `require "sqlite3"` before either is loaded.
 
-`rbconfig` on PicoRuby comes from picoruby-bundler, which writes CRuby's `RbConfig` at `bundle install`. Files here that require `rbconfig`, such as `etc.rb` and `picoruby_polyfill/stdlib_on_builtin.rb`, use that one.
+`StdlibOnBuiltin::NAMES` lists the features whose CRuby file is loaded, after the built-in one is required, from the first directory on `$LOAD_PATH` that has it: `time` and `json`. For `json` that file is the json gem's `json.rb`: CRuby's default gem, or the gem a `Gemfile.lock` pins. `picoruby/lib/json/ext/parser.rb` and `picoruby/lib/json/ext/generator.rb` stand for the gem's two C extensions, `JSON::Ext::ParserConfig` and `JSON::Ext::Generator`, so the gem's Ruby files load unchanged. `StdlibOnBuiltin::BEFORE` names the files required before the first `require "json"` or `require "json/common"`: `picoruby_polyfill/json_builtin.rb` removes the constants of the built-in JSON that the gem defines itself. json 2.18 and 2.19 are supported; json 3 is not, because its `ext.rb` needs generator methods that `generator.rb` does not define. `picoruby-bundler`'s `rubygems.rb` requires `json` at boot, so every app loads the gem's json.
+
+`rbconfig` on PicoRuby comes from picoruby-bundler, which writes CRuby's `RbConfig` at `bundle install`. Files here that require `rbconfig`, such as `etc.rb`, use that one.
 
 ## Tests
 
@@ -33,7 +35,7 @@ PICORUBY=<binary> rake test
 
 `rake test:polyfillability` runs `bundle install` on this repository's `Gemfile`, which holds this gem and `bundler-picoruby`, and then `test/polyfillability/run.rb`. `run.rb` writes the `setup.rb` that PicoRuby loads from that `Gemfile` with `bundler-picoruby`, as `bundle install` does for an app. To test with a local checkout of picoruby-bundler, run `bundle config set --local local.bundler-picoruby <checkout>`.
 
-`sqlite3_compat` is not in `NAMES`: it runs only on a PicoRuby built with the picoruby-sqlite3 changes that #22 describes (`PICORUBY=<that binary> ruby test/polyfillability/run.rb sqlite3_compat`). `sqlite3` and `sqlite3_compat` run the sqlite3 gem 2.9.2 on CRuby.
+`json_common` runs its script in a child interpreter (`PICORUBY`) that skips `require "rubygems"` of the setup, because that line loads `json`. `sqlite3_compat` is not in `NAMES`: it runs only on a PicoRuby built with the picoruby-sqlite3 changes that #22 describes (`PICORUBY=<that binary> ruby test/polyfillability/run.rb sqlite3_compat`). `sqlite3` and `sqlite3_compat` run the sqlite3 gem 2.9.2 on CRuby.
 
 Each test is stopped after `RUN_TIMEOUT` seconds (default 120). To run some of them, list their names.
 

@@ -1,4 +1,8 @@
 require_relative "check"
+require "rbconfig"
+
+gems = File.join(RbConfig::CONFIG["rubylibprefix"], "gems", RbConfig::CONFIG["ruby_version"], "gems")
+$LOAD_PATH << File.join(gems, Dir.children(gems).select { |n| n.start_with?("ostruct-") }.sort.last, "lib")
 
 INITIALIZE_FAMILY = [:initialize, :initialize_copy, :initialize_dup, :initialize_clone, :respond_to_missing?]
 
