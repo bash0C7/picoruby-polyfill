@@ -355,6 +355,14 @@ check("Open3.capture3 with more than a pipe buffer on stdout", [200000, "err\n",
   output, error, status = Open3.capture3("sh", "-c", "head -c 200000 /dev/zero; echo err >&2")
   [output.size, error, status.exitstatus]
 end
+check("Open3.capture2_stdin_data_beyond_pipe_capacity with cat", [200000, 0]) do
+  output, status = Open3.capture2("cat", stdin_data: "x" * 200000)
+  [output.size, status.exitstatus]
+end
+check("Open3.capture3_stdout_and_stderr_beyond_pipe_capacity with sh", [200000, 200000, 0]) do
+  output, error, status = Open3.capture3("sh", "-c", "head -c 200000 /dev/zero; head -c 200000 /dev/zero >&2")
+  [output.size, error.size, status.exitstatus]
+end
 check("Open3.capture3 with an environment and chdir:", ["x y|/usr\n", "", 0]) do
   output, error, status = Open3.capture3({ "PROBE_VAR" => "x y" }, "sh", "-c", "echo \"$PROBE_VAR|$(pwd -P)\"", chdir: "/usr")
   [output, error, status.exitstatus]
