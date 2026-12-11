@@ -93,7 +93,7 @@ names.each do |name|
   puts "=" * 72
 
   c_out, c_err, c_status = run_interpreter({}, RbConfig.ruby, test)
-  p_out, p_err, p_status = run_interpreter({"PICO_LOAD_PATH" => $LOAD_PATH.join(":"), "PICO_SETUP" => File.join(SETUP_DIR, "setup.rb")}, PICORUBY, test)
+  p_out, p_err, p_status = run_interpreter({"PICO_LOAD_PATH" => $LOAD_PATH.join(":"), "PICO_SETUP" => File.join(SETUP_DIR, "setup.rb"), "PICORUBY_HEAP_SIZE" => ENV.fetch("PICORUBY_HEAP_SIZE", Bundler::Picoruby::DEFAULT_HEAP_SIZE)}, PICORUBY, test)
 
   puts "-- CRuby stdout"
   puts c_out

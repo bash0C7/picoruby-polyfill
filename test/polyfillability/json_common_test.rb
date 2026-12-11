@@ -5,8 +5,7 @@ require "rbconfig"
 JSON_VERSION = ENV.fetch("JSON_VERSION", "2.18.0")
 CRUBY_PRELUDE = "gem \"json\", \"#{JSON_VERSION}\""
 PICORUBY_PRELUDE = <<~'RUBY'
-  setup = File.read(ENV["PICO_SETUP"]).lines.reject { |line| line.include?('require "rubygems"') }.join
-  eval(setup)
+  load ENV["PICO_SETUP"]
 RUBY
 
 CHILD = <<~'RUBY'
