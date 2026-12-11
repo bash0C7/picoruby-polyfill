@@ -1,0 +1,4 @@
+Oga::XML::Querying#at_css
+Oga::XML::Querying#at_xpath
+Oga::XML::Querying#css
+Oga::XML::Querying#xpath
