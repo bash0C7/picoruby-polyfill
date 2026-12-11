@@ -1,0 +1,41 @@
+%name LLSample::Parser;
+
+%terminals T_NAME T_NUM T_COMMA T_LPAREN T_RPAREN T_SEMI T_BANG;
+
+%inner
+{
+  def initialize(tokens, trace = [])
+    @tokens = tokens
+    @trace = trace
+  end
+
+  def each_token
+    @tokens.each { |token| yield token }
+  end
+
+  def note(name, val)
+    @trace << [name, val.dup]
+  end
+}
+
+program
+  = statement+ { note(:program, val); [:program, val[0]] }
+  ;
+
+statement
+  = call T_SEMI { note(:statement, val); [:statement, val[0]] }
+  | T_BANG T_NAME { note(:bang, val); [:bang, val[1]] }
+  ;
+
+call
+  = T_NAME arguments? { note(:call, val); [:call, val[0], val[1]] }
+  ;
+
+arguments
+  = T_LPAREN list T_RPAREN { note(:arguments, val); val[1] }
+  ;
+
+list
+  = T_NUM (T_COMMA T_NUM)* { note(:list, val); [val[0], val[1]] }
+  | _ { note(:empty_list, val); [] }
+  ;
