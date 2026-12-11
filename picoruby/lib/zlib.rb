@@ -56,6 +56,9 @@ module Zlib
 
   module Impl
     SLICE = 2048
+    TABLE_SHIFT = 12
+    TABLE_SIZE = 1 << TABLE_SHIFT
+    TABLE_MASK = TABLE_SIZE - 1
 
     CRC_TABLE = begin
       table = Array.new(256, 0)
@@ -250,26 +253,29 @@ module Zlib
       adler32_range(adler, bytes, 0, bytes.size)
     end
 
-    def self.crc32_str(crc, str)
-      n = str.bytesize
-      i = 0
-      while i < n
-        k = n - i < SLICE ? n - i : SLICE
+    def self.crc32_str(crc, str, from = 0, to = str.bytesize)
+      i = from
+      while i < to
+        k = to - i < SLICE ? to - i : SLICE
         crc = crc32_update(crc, str.byteslice(i, k).bytes)
         i += k
       end
       crc
     end
 
-    def self.adler32_str(adler, str)
-      n = str.bytesize
-      i = 0
-      while i < n
-        k = n - i < SLICE ? n - i : SLICE
+    def self.adler32_str(adler, str, from = 0, to = str.bytesize)
+      i = from
+      while i < to
+        k = to - i < SLICE ? to - i : SLICE
         adler = adler32_update(adler, str.byteslice(i, k).bytes)
         i += k
       end
       adler
+    end
+
+    def self.table(size, fill)
+      per = size < TABLE_SIZE ? size : TABLE_SIZE
+      Array.new(size / per) { Array.new(per, fill) }
     end
 
     def self.gf2_times(mat, vec)
@@ -780,8 +786,8 @@ module Zlib
     def release
       if @ring
         @ring.clear
-        @head.clear
-        @prev.clear
+        @head.each { |b| b.clear }
+        @prev.each { |b| b.clear }
       end
       @ring = nil
       @head = nil
@@ -880,9 +886,9 @@ module Zlib
           size = 8192
         end
       end
-      @head = Array.new(1 << hbits, -1)
+      @head = Impl.table(1 << hbits, -1)
       @hmask = (1 << hbits) - 1
-      @prev = Array.new(size, -1)
+      @prev = Impl.table(size, -1)
       @pmask = size - 1
       @win = @window < size ? @window : size
       @rsize = size == 32768 ? size + CHUNK : size * 2
@@ -960,13 +966,18 @@ module Zlib
       prev = @prev
       hmask = @hmask
       pmask = @pmask
+      tshift = Impl::TABLE_SHIFT
+      tmask = Impl::TABLE_MASK
       if hashing
         p = @ins
         p = hstart if p < hstart
         while p < a && p + 2 < n
           h = ((ring.getbyte(p % rsize) << 10) ^ (ring.getbyte((p + 1) % rsize) << 5) ^ ring.getbyte((p + 2) % rsize)) & hmask
-          prev[p & pmask] = head[h]
-          head[h] = p
+          hb = head[h >> tshift]
+          hi = h & tmask
+          pi = p & pmask
+          prev[pi >> tshift][pi & tmask] = hb[hi]
+          hb[hi] = p
           p += 1
         end
       end
@@ -990,7 +1001,7 @@ module Zlib
             end
           else
             h = ((ring.getbyte(pos % rsize) << 10) ^ (ring.getbyte((pos + 1) % rsize) << 5) ^ ring.getbyte((pos + 2) % rsize)) & hmask
-            cand = head[h]
+            cand = head[h >> tshift][h & tmask]
             tries = max_chain
             limit = pos - win
             limit = hstart if limit < hstart
@@ -1006,13 +1017,17 @@ module Zlib
                   break if l >= nice || l >= maxl
                 end
               end
-              nxt = prev[cand & pmask]
+              pi = cand & pmask
+              nxt = prev[pi >> tshift][pi & tmask]
               break if nxt >= cand
               cand = nxt
               tries -= 1
             end
-            prev[pos & pmask] = head[h]
-            head[h] = pos
+            hb = head[h >> tshift]
+            hi = h & tmask
+            pi = pos & pmask
+            prev[pi >> tshift][pi & tmask] = hb[hi]
+            hb[hi] = pos
           end
         end
         best_len = 0 if best_len == 3 && best_dist > 4096
@@ -1026,8 +1041,11 @@ module Zlib
             while j < stop
               if j + 2 < n
                 h = ((ring.getbyte(j % rsize) << 10) ^ (ring.getbyte((j + 1) % rsize) << 5) ^ ring.getbyte((j + 2) % rsize)) & hmask
-                prev[j & pmask] = head[h]
-                head[h] = j
+                hb = head[h >> tshift]
+                hi = h & tmask
+                pi = j & pmask
+                prev[pi >> tshift][pi & tmask] = hb[hi]
+                hb[hi] = j
               end
               j += 1
             end
@@ -1242,13 +1260,12 @@ module Zlib
     def set_dictionary(dict)
       ready!
       dict = Impl.str(dict)
-      bytes = dict.bytes
       if @state == :dict_wait
-        raise DataError, "data error" if Impl.adler32_update(1, bytes) != @dictid
-        load_dictionary(bytes)
+        raise DataError, "data error" if Impl.adler32_str(1, dict) != @dictid
+        load_dictionary(dict)
         @state = :block
       elsif @mode == :raw && (@state == :head || @state == :block) && @o.empty? && @total_in == 0
-        load_dictionary(bytes)
+        load_dictionary(dict)
       else
         raise StreamError, "stream error"
       end
@@ -1258,34 +1275,24 @@ module Zlib
     def sync(src)
       ready!
       src = Impl.str(src)
-      bytes = @inbuf[@ip..]
-      bytes.concat(@instr.byteslice(@spos, @instr.bytesize - @spos).bytes)
-      bytes.concat(src.bytes)
+      data = @inbuf[@ip..].pack("C*")
+      data << @instr.byteslice(@spos, @instr.bytesize - @spos)
+      data << src.b
       @fed += src.bytesize
       @instr = "".b
       @spos = 0
       @bb = 0
       @bc = 0
-      i = 0
-      n = bytes.size
-      found = false
-      while i + 3 < n
-        if bytes[i] == 0 && bytes[i + 1] == 0 && bytes[i + 2] == 0xff && bytes[i + 3] == 0xff
-          found = true
-          break
-        end
-        i += 1
-      end
-      if found
-        @inbuf = bytes[(i + 4)..]
+      @inbuf = []
+      i = data.index("\x00\x00\xff\xff".b)
+      if i
+        @instr = data.byteslice(i + 4, data.bytesize - i - 4)
         @state = :block
         @finished = false
-      else
-        @inbuf = []
       end
       @ip = 0
       @total_in = @fed - unread
-      found
+      !i.nil?
     end
 
     def sync_point?
@@ -1313,7 +1320,7 @@ module Zlib
       @ip = 0
       @bb = 0
       @bc = 0
-      @o = []
+      @o = "".b
       @oret = 0
       @csum_pos = 0
       @out = "".b
@@ -1335,7 +1342,7 @@ module Zlib
     end
 
     def release_window
-      @o.clear
+      @o = "".b
       @oret = 0
       @csum_pos = 0
       @lit = nil
@@ -1379,17 +1386,17 @@ module Zlib
       @spos = 0
     end
 
-    def load_dictionary(bytes)
-      bytes = bytes[bytes.size - 32768, 32768] if bytes.size > 32768
-      @o = bytes
-      @oret = @o.size
-      @csum_pos = @o.size
+    def load_dictionary(dict)
+      dict = dict.byteslice(dict.bytesize - 32768, 32768) if dict.bytesize > 32768
+      @o = dict.b
+      @oret = @o.bytesize
+      @csum_pos = @o.bytesize
     end
 
     def process
       go = true
       while go
-        drain_output if @o.size - @oret >= DRAIN
+        drain_output if @o.bytesize - @oret >= DRAIN
         case @state
         when :head
           go = parse_head
@@ -1419,34 +1426,30 @@ module Zlib
     end
 
     def sync_csum
-      return if @csum_pos >= @o.size
+      size = @o.bytesize
+      return if @csum_pos >= size
       if @mode == :zlib
-        @adler = Impl.adler32_range(@adler, @o, @csum_pos, @o.size)
+        @adler = Impl.adler32_str(@adler, @o, @csum_pos, size)
       elsif @mode == :gzip
-        @adler = Impl.crc32_range(@adler, @o, @csum_pos, @o.size)
+        @adler = Impl.crc32_str(@adler, @o, @csum_pos, size)
       end
-      @csum_pos = @o.size
+      @csum_pos = size
     end
 
     def drain_output
       sync_csum
       o = @o
-      n = o.size - @oret
+      stop = o.bytesize
+      n = stop - @oret
       if n > 0
-        out = @out
-        i = @oret
-        stop = o.size
-        while i < stop
-          out << o[i]
-          i += 1
-        end
+        @out << o.byteslice(@oret, n)
         @total_out += n
         @oret = stop
       end
-      if o.size > 36864
-        o.slice!(0, o.size - 32768).clear
-        @oret = o.size
-        @csum_pos = o.size
+      if stop > 36864
+        o.slice!(0, stop - 32768)
+        @oret = o.bytesize
+        @csum_pos = o.bytesize
       end
     end
 
@@ -1475,7 +1478,7 @@ module Zlib
           @dictid = (b[ip + 2] << 24) | (b[ip + 3] << 16) | (b[ip + 4] << 8) | b[ip + 5]
           @ip += 6
           if @dictionaries.key?(@dictid)
-            load_dictionary(@dictionaries[@dictid].bytes)
+            load_dictionary(@dictionaries[@dictid])
             @state = :block
             return true
           end
@@ -1657,7 +1660,7 @@ module Zlib
         avail = @inbuf.size - @ip
         k = avail < @stored_left ? avail : @stored_left
         if k > 0
-          @o.concat(@inbuf[@ip, k])
+          @o << @inbuf[@ip, k].pack("C*")
           @ip += k
           @stored_left -= k
         end
@@ -1705,7 +1708,7 @@ module Zlib
         crc = b[ip] | (b[ip + 1] << 8) | (b[ip + 2] << 16) | (b[ip + 3] << 24)
         isize = b[ip + 4] | (b[ip + 5] << 8) | (b[ip + 6] << 16) | (b[ip + 7] << 24)
         raise DataError, "incorrect data check" if crc != @adler
-        raise DataError, "incorrect length check" if isize != ((@total_out + (@o.size - @oret)) & 0xffffffff)
+        raise DataError, "incorrect length check" if isize != ((@total_out + (@o.bytesize - @oret)) & 0xffffffff)
         @ip += 8
       end
       @total_in = @fed - unread
@@ -1732,7 +1735,7 @@ module Zlib
       dist_extra = Impl::DIST_EXTRA
       status = nil
       while true
-        if o.size >= limit
+        if o.bytesize >= limit
           status = :drain
           break
         end
@@ -1802,13 +1805,17 @@ module Zlib
           break
         end
         dist = dist_base[ds] + ((bb >> (tot + dl)) & ((1 << deb) - 1))
-        osz = o.size
+        osz = o.bytesize
         raise DataError, "invalid distance too far back" if dist > osz
         src = osz - dist
-        k = 0
-        while k < len
-          o << o[src + k]
-          k += 1
+        if dist >= len
+          o << o.byteslice(src, len)
+        else
+          k = 0
+          while k < len
+            o << o.getbyte(src + k)
+            k += 1
+          end
         end
         bb >>= tot2
         bc -= tot2
