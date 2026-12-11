@@ -1,4 +1,4 @@
-Process.spawn_option_pgroup: the spawned child runs under /bin/sh -c of mruby-io's IO._popen, which has no setpgid step, so Process.spawn raises ArgumentError for pgroup: and new_pgroup:
+Process.spawn_option_pgroup: the spawned child runs under /bin/sh -c of mruby-io's IO._popen, which has no setpgid step, so Process.spawn raises ArgumentError for pgroup: and new_pgroup: (#23)
 Process.spawn_option_umask: IO._popen has no umask step, so Process.spawn raises ArgumentError for umask:
 Process.spawn_option_unsetenv_others: IO._popen starts the child with the parent's environment, so Process.spawn raises ArgumentError for unsetenv_others:
 Process.spawn_option_close_others: IO._popen closes every descriptor from 3 up in the child, so Process.spawn raises ArgumentError for close_others:
