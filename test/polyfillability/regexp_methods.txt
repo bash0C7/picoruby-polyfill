@@ -24,3 +24,5 @@ Regexp.quote
 Regexp#inspect
 String#split
 \X
+String#grapheme_clusters
+String#each_grapheme_cluster

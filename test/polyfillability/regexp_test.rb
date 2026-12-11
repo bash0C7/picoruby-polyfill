@@ -257,5 +257,9 @@ rx("\\X named") { /(?<q>\X)/.match("e\u0301x")[:q].size }
 rx("\\X groups") { /(\X)(\X)/.match("ab").captures }
 rx("\\X linear_time?") { Regexp.linear_time?("\\X") }
 rx("\\X union") { Regexp.union(/\X/, "a").match?("a") }
+rx("String#grapheme_clusters") { "éa\r\n\u{1F1E6}\u{1F1E7}".grapheme_clusters }
+rx("String#grapheme_clusters empty") { "".grapheme_clusters }
+rx("String#each_grapheme_cluster") { clusters = []; result = "éa".each_grapheme_cluster { |cluster| clusters << cluster }; [clusters, result] }
+rx("String#each_grapheme_cluster without a block") { "éa".each_grapheme_cluster.to_a }
 
 check_finish

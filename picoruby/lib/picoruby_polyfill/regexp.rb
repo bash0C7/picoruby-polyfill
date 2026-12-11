@@ -315,4 +315,16 @@ class String
     parts.each(&block)
     self
   end
+
+  if defined?(Regexp::STEP_LIMIT) && !method_defined?(:grapheme_clusters)
+    def grapheme_clusters
+      scan(/\X/)
+    end
+
+    def each_grapheme_cluster
+      return to_enum(:each_grapheme_cluster) unless block_given?
+      grapheme_clusters.each { |cluster| yield cluster }
+      self
+    end
+  end
 end
