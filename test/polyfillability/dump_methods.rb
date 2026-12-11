@@ -16,6 +16,7 @@ require "zlib"
 require "yaml"
 require "open3"
 require "rbconfig"
+require "ripper"
 
 dir = File.expand_path(ARGV[0] || __dir__)
 
@@ -133,6 +134,11 @@ lists["syslog"] = lines_for(Syslog) + lines_for(Syslog::Macros) + lines_for(Sysl
   %w[Syslog::Logger::VERSION Syslog::Logger::LEVEL_MAP Syslog::Logger.syslog Syslog::Logger#facility Syslog::Logger#add Syslog::Logger#info Syslog::Logger#warn Syslog::Logger#error Syslog::Logger#fatal Syslog::Logger#unknown Syslog::Logger#debug Syslog::Logger#level= Syslog::Logger#formatter=]
 
 lists["encoding"] = lines_for(Encoding)
+
+lists["ripper"] = [Ripper, Ripper::Lexer, Ripper::Lexer::Elem, Ripper::Lexer::State, Ripper::Filter, Ripper::TokenPattern, Ripper::TokenPattern::MatchData].flat_map { |m| lines_for(m) } +
+  %w[Ripper::SexpBuilder Ripper::SexpBuilder#error Ripper::SexpBuilderPP Ripper::Version Ripper::EVENTS Ripper::PARSER_EVENTS Ripper::SCANNER_EVENTS Ripper::PARSER_EVENT_TABLE Ripper::SCANNER_EVENT_TABLE
+     Ripper::TokenPattern::MAP Ripper::TokenPattern::Error Ripper::TokenPattern::CompileError Ripper::TokenPattern::MatchError] +
+  Ripper.constants.grep(/\AEXPR_/).map { |c| "Ripper::#{c}" }
 
 lists["nokogiri"] = [Nokogiri, Nokogiri::XML::Node, Nokogiri::XML::Document, Nokogiri::XML::DocumentFragment, Nokogiri::HTML4::Document, Nokogiri::HTML4::DocumentFragment].flat_map { |m| lines_for(m) }
 

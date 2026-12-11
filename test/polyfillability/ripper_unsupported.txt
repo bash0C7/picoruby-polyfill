@@ -1,0 +1,8 @@
+Ripper#debug_output: parse.y's bison trace has no counterpart in the prism translation, which walks a tree that is already parsed
+Ripper#debug_output=: parse.y's bison trace has no counterpart in the prism translation, which walks a tree that is already parsed
+Ripper#yydebug: parse.y's bison trace has no counterpart in the prism translation, which walks a tree that is already parsed
+Ripper#yydebug=: parse.y's bison trace has no counterpart in the prism translation, which walks a tree that is already parsed
+Ripper#state: parse.y reports its lexer state while it parses; the prism translation dispatches events from a tree that is already parsed
+Ripper#token: parse.y reports its current token while it parses; the prism translation dispatches events from a tree that is already parsed
+Ripper::Lexer#errors: the prism translation's lex returns the tokens and drops the errors of the source
+Ripper::Lexer::Elem#state: the state of a token is the lex state prism serializes, which differs from parse.y's for some tokens, e.g. the nil after def m(a)
