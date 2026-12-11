@@ -1,5 +1,5 @@
 require_relative "check"
-gem "json", "2.18.0" if RUBY_ENGINE == "ruby"
+gem "json", ENV.fetch("JSON_VERSION", "2.18.0") if RUBY_ENGINE == "ruby"
 require "rbconfig"
 
 gems = File.join(RbConfig::CONFIG["rubylibprefix"], "gems", RbConfig::CONFIG["ruby_version"], "gems")

@@ -1,0 +1,1 @@
+JSON::Ext::Generator::State#rfc8785=: generating a Hash with rfc8785 sorts the keys through String#encode(Encoding::UTF_16), which PicoRuby has no converter for

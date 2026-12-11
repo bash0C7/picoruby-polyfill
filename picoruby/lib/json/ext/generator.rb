@@ -4,6 +4,14 @@ module JSON
   module Ext
     module Generator
       class State
+        NUMBERS = JSON::VERSION.split(".").map(&:to_i).freeze
+        DEPTH_CHECK = (NUMBERS <=> [2, 19, 0]) >= 0
+        V3 = (NUMBERS <=> [3, 0, 0]) >= 0
+        V31 = (NUMBERS <=> [3, 1, 0]) >= 0
+        V32 = (NUMBERS <=> [3, 2, 0]) >= 0
+
+        private_constant :NUMBERS, :DEPTH_CHECK, :V3, :V31, :V32
+
         class Writer
           HEX = "0123456789abcdef"
           ESCAPES = Array.new(128) do |byte|
@@ -35,7 +43,9 @@ module JSON
             @script_safe = state.script_safe?
             @strict = state.strict?
             @on_duplicate_key = state.__send__(:allow_duplicate_key?)
-            @escapes = @script_safe ? SCRIPT_SAFE_ESCAPES : ESCAPES
+            @sort_keys = state.instance_variable_get(:@sort_keys)
+            @rfc8785 = state.instance_variable_get(:@rfc8785)
+            @escapes = @script_safe && !V32 ? SCRIPT_SAFE_ESCAPES : ESCAPES
             @fragment = JSON::Fragment
             @spilled = nil
           end
@@ -71,7 +81,7 @@ module JSON
               when false
                 buffer << "false"
               when Integer
-                buffer << object.to_s
+                buffer << (@rfc8785 ? rfc8785_number(object) : object.to_s)
               when Float
                 generate_float(buffer, object, depth)
               when Symbol
@@ -137,7 +147,9 @@ module JSON
             else
               result = object.to_s
               unless String === result
-                raise TypeError, "wrong argument type #{result.nil? ? 'nil' : result.class} (expected String)"
+                raise TypeError, "wrong argument type #{result.nil? ? 'nil' : result.class} (expected String)" unless V31
+                raise TypeError, "no implicit conversion of #{result.nil? ? 'nil' : result.class} into String" unless result.respond_to?(:to_str)
+                result = result.to_str
               end
               generate_string(buffer, result)
             end
@@ -152,11 +164,23 @@ module JSON
           end
 
           def increase_depth(depth)
+            if V31
+              if @max_nesting != 0 && depth >= @max_nesting
+                raise JSON::NestingError, "nesting of #{depth + 1} is too deep. Did you try to serialize objects with circular references?"
+              end
+              return depth + 1
+            end
             depth += 1
             if @max_nesting != 0 && depth > @max_nesting
               raise JSON::NestingError, "nesting of #{depth - 1} is too deep. Did you try to serialize objects with circular references?"
             end
             depth
+          end
+
+          def rfc8785_number(number)
+            result = State.__send__(:rfc8785_number_formatter).call(number)
+            raise TypeError, "wrong argument type #{result.nil? ? 'nil' : result.class} (expected String)" unless String === result
+            result
           end
 
           def generate_array(buffer, array, depth)
@@ -189,6 +213,13 @@ module JSON
           end
 
           def generate_object(buffer, hash, depth)
+            if @rfc8785
+              hash = State.__send__(:rfc8785_sort_keys).call(hash, @strict ? @as_json : nil)
+              raise TypeError, "wrong argument type #{hash.nil? ? 'nil' : hash.class} (expected Hash)" unless Hash === hash
+            elsif @sort_keys
+              hash = @sort_keys.call(hash)
+              raise TypeError, "wrong argument type #{hash.nil? ? 'nil' : hash.class} (expected Hash)" unless Hash === hash
+            end
             depth = increase_depth(depth)
             if hash.empty?
               buffer << "{}"
@@ -231,6 +262,10 @@ module JSON
                     end
                     raise_generator_error(key, "#{key.class} not allowed as object key in JSON")
                   end
+                  if V32 && !mixed
+                    mixed = true
+                    report_mixed_keys(hash)
+                  end
                   key_string = convert_key(key)
                 end
                 break
@@ -265,7 +300,11 @@ module JSON
 
           def report_mixed_keys(hash)
             return if @on_duplicate_key == true
-            JSON.__send__(:on_mixed_keys_hash, hash, @on_duplicate_key == false)
+            if V3
+              JSON.__send__(:on_mixed_keys_hash, hash)
+            else
+              JSON.__send__(:on_mixed_keys_hash, hash, @on_duplicate_key == false)
+            end
           end
 
           def convert_key(key)
@@ -299,7 +338,7 @@ module JSON
             end
             if string.encoding == Encoding::BINARY
               utf8 = string.dup.force_encoding(Encoding::UTF_8)
-              if utf8.valid_encoding?
+              if !V31 && utf8.valid_encoding?
                 warn "JSON.generate: UTF-8 string passed as BINARY, this will raise an encoding error in json 3.0"
                 return utf8
               end
@@ -320,6 +359,7 @@ module JSON
             escapes = @escapes
             ascii_only = @ascii_only
             script_safe = @script_safe
+            html_script = script_safe && V32
             size = string.bytesize
             run = 0
             index = 0
@@ -331,13 +371,17 @@ module JSON
                   buffer << string.byteslice(run, index - run) if index > run
                   buffer << escape
                   run = index + 1
+                elsif byte == 60 && html_script && unsafe_html_tag?(string, index)
+                  buffer << string.byteslice(run, index - run) if index > run
+                  buffer << "\\u003c"
+                  run = index + 1
                 end
                 index += 1
               elsif ascii_only
                 buffer << string.byteslice(run, index - run) if index > run
                 index = append_unicode_escape(buffer, string, index, byte)
                 run = index
-              elsif script_safe && byte == 0xE2 && string.getbyte(index + 1) == 0x80 && ((last = string.getbyte(index + 2)) == 0xA8 || last == 0xA9)
+              elsif script_safe && !V32 && byte == 0xE2 && string.getbyte(index + 1) == 0x80 && ((last = string.getbyte(index + 2)) == 0xA8 || last == 0xA9)
                 buffer << string.byteslice(run, index - run) if index > run
                 buffer << (last == 0xA8 ? "\\u2028" : "\\u2029")
                 index += 3
@@ -348,6 +392,16 @@ module JSON
             end
             buffer << string.byteslice(run, size - run) if size > run
             buffer << "\""
+          end
+
+          SCRIPT = "<script".bytes.freeze
+          CLOSING_SCRIPT = "</script".bytes.freeze
+
+          def unsafe_html_tag?(string, index)
+            return false if string.bytesize - index < 4
+            return true if string.byteslice(index, 4) == "<!--"
+            lowered = string.byteslice(index, 8).bytes.map { |byte| byte | 0x20 }
+            lowered[0, 7] == SCRIPT || lowered == CLOSING_SCRIPT
           end
 
           def append_unicode_escape(buffer, string, index, lead)
@@ -399,7 +453,7 @@ module JSON
               buffer << float.to_s
               return
             end
-            buffer << format_float(float)
+            buffer << (@rfc8785 ? rfc8785_number(float) : format_float(float))
           end
 
           def format_float(float)
@@ -540,7 +594,7 @@ module JSON
 
         private_constant :Digits
 
-        CONFIG_IVARS = [:@indent, :@space, :@space_before, :@object_nl, :@array_nl, :@as_json, :@max_nesting, :@depth, :@buffer_initial_length, :@on_duplicate_key, :@allow_nan, :@ascii_only, :@script_safe, :@strict].freeze
+        CONFIG_IVARS = [:@indent, :@space, :@space_before, :@object_nl, :@array_nl, :@as_json, :@max_nesting, :@depth, :@buffer_initial_length, :@on_duplicate_key, :@allow_nan, :@ascii_only, :@script_safe, :@strict, :@sort_keys, :@rfc8785].freeze
         EMPTY = "".freeze
 
         private_constant :CONFIG_IVARS
@@ -562,10 +616,12 @@ module JSON
           state.__send__(:generate_document, obj, io, :value)
         end
 
-        def self._generate_no_fallback(obj, opts, io)
-          state = allocate
-          state.__send__(:_configure, opts)
-          state.__send__(:generate_document, obj, io, :value_no_fallback)
+        if DEPTH_CHECK
+          def self._generate_no_fallback(obj, opts, io)
+            state = allocate
+            state.__send__(:_configure, opts)
+            state.__send__(:generate_document, obj, io, :value_no_fallback)
+          end
         end
 
         def instance_variables
@@ -637,14 +693,16 @@ module JSON
         end
 
         alias_method :script_safe?, :script_safe
-        alias_method :escape_slash, :script_safe
-        alias_method :escape_slash?, :script_safe
 
         def script_safe=(value)
           @script_safe = value ? true : false
         end
 
-        alias_method :escape_slash=, :script_safe=
+        unless V3
+          alias_method :escape_slash, :script_safe
+          alias_method :escape_slash?, :script_safe
+          alias_method :escape_slash=, :script_safe=
+        end
 
         def strict
           @strict ? true : false
@@ -677,7 +735,65 @@ module JSON
         end
 
         def depth=(value)
-          @depth = value ? value : 0
+          @depth = depth_config(value)
+        end
+
+        if V3
+          def sort_keys
+            @sort_keys || false
+          end
+
+          def sort_keys=(value)
+            @sort_keys = sort_keys_config(value)
+          end
+
+          class << self
+            def default_sort_keys_proc=(proc)
+              raise TypeError, "sort_key_proc must be a Proc" unless Proc === proc
+              raise ArgumentError, "sort_key_proc can only be set once" if V31 && @default_sort_keys_proc
+              @default_sort_keys_proc = proc
+            end
+
+            private
+
+            def default_sort_keys
+              @default_sort_keys_proc
+            end
+          end
+        end
+
+        if V31
+          def rfc8785?
+            @rfc8785 ? true : false
+          end
+
+          def rfc8785=(value)
+            @rfc8785 = value ? true : false
+          end
+
+          class << self
+            def rfc8785_number_formatter_proc=(proc)
+              raise TypeError, "rfc8785_number_formatter_proc must be a Proc" unless Proc === proc
+              raise ArgumentError, "rfc8785_number_formatter_proc can only be set once" if @rfc8785_number_formatter
+              @rfc8785_number_formatter = proc
+            end
+
+            def rfc8785_sort_keys_proc=(proc)
+              raise TypeError, "rfc8785_sort_keys_proc must be a Proc" unless Proc === proc
+              raise ArgumentError, "rfc8785_sort_keys_proc can only be set once" if @rfc8785_sort_keys
+              @rfc8785_sort_keys = proc
+            end
+
+            private
+
+            def rfc8785_number_formatter
+              @rfc8785_number_formatter
+            end
+
+            def rfc8785_sort_keys
+              @rfc8785_sort_keys
+            end
+          end
         end
 
         def buffer_initial_length
@@ -693,18 +809,27 @@ module JSON
           generate_document(args[0], args[1], :value)
         end
 
-        def _generate_no_fallback(*args)
-          raise ArgumentError, "wrong number of arguments (given #{args.size}, expected 1..2)" unless args.size == 1 || args.size == 2
-          generate_document(args[0], args[1], :value_no_fallback)
+        if DEPTH_CHECK
+          def _generate_no_fallback(*args)
+            raise ArgumentError, "wrong number of arguments (given #{args.size}, expected 1..2)" unless args.size == 1 || args.size == 2
+            generate_document(args[0], args[1], :value_no_fallback)
+          end
         end
 
         private
 
         def allow_duplicate_key?
-          @on_duplicate_key
+          V3 ? (@on_duplicate_key ? true : false) : @on_duplicate_key
+        end
+
+        def validate_rfc8785
+          return unless @rfc8785
+          option = [[:@indent, "indent"], [:@space, "space"], [:@space_before, "space_before"], [:@object_nl, "object_nl"], [:@array_nl, "array_nl"], [:@ascii_only, "ascii_only"], [:@script_safe, "script_safe"], [:@allow_nan, "allow_nan"]].find { |name, _| instance_variable_get(name) }
+          raise ArgumentError, "#{option[1]} cannot be used with rfc8785" if option
         end
 
         def generate_document(obj, io, kind)
+          validate_rfc8785 if V31
           result = partial_generate(obj, kind)
           if io
             io.write(result)
@@ -721,7 +846,12 @@ module JSON
         def _configure(opts)
           if opts
             raise TypeError, "wrong argument type #{opts.class} (expected Hash)" unless Hash === opts
-            opts.each { |key, value| configure_option(key, value) }
+            unknown = []
+            opts.each { |key, value| configure_option(key, value) || (unknown << key) }
+            if V3 && !unknown.empty?
+              raise ArgumentError, "unknown keyword#{unknown.size == 1 ? '' : 's'}: #{unknown.join(', ')}"
+            end
+            validate_rfc8785 if V31
           end
           self
         end
@@ -736,13 +866,41 @@ module JSON
           when :max_nesting then @max_nesting = value ? value : 0
           when :allow_nan then @allow_nan = value ? true : false
           when :ascii_only then @ascii_only = value ? true : false
-          when :depth then @depth = value ? value : 0
+          when :depth then @depth = depth_config(value)
           when :buffer_initial_length then set_buffer_initial_length(value)
-          when :script_safe, :escape_slash then @script_safe = value ? true : false
+          when :script_safe then @script_safe = value ? true : false
+          when :escape_slash
+            return false if V3
+            @script_safe = value ? true : false
           when :strict then @strict = value ? true : false
           when :allow_duplicate_key then @on_duplicate_key = value ? true : false
           when :as_json then @as_json = value ? proc_config(value) : false
+          when :sort_keys
+            return false unless V3
+            @sort_keys = sort_keys_config(value)
+          when :rfc8785
+            return false unless V31
+            @rfc8785 = value ? true : false
+          else
+            return false
           end
+          true
+        end
+
+        def depth_config(value)
+          return 0 unless value
+          if DEPTH_CHECK && Integer === value
+            raise ArgumentError, "depth must be >= 0 (got #{value})" if value < 0
+            raise ArgumentError, "depth is too large (got #{value})" if V3 && value > 2147483647
+          end
+          value
+        end
+
+        def sort_keys_config(value)
+          return value if Proc === value
+          return State.__send__(:default_sort_keys) if value == true
+          raise TypeError, "The `sort_keys` argument must be a boolean or a Proc" if value
+          false
         end
 
         def string_config(value)
@@ -753,6 +911,11 @@ module JSON
 
         def proc_config(value)
           return value if Proc === value
+          if V31
+            converted = value.respond_to?(:to_proc) ? value.to_proc : nil
+            raise TypeError, "as_json must be a Proc" unless Proc === converted
+            return converted
+          end
           raise TypeError, "no implicit conversion of #{value.nil? ? 'nil' : value.class} into Proc" unless value.respond_to?(:to_proc)
           value.to_proc
         end
@@ -763,69 +926,71 @@ module JSON
         end
       end
 
-      class << self
-        private
+      if (JSON::VERSION.split(".").map(&:to_i) <=> [2, 19, 0]) < 0
+        class << self
+          private
 
-        def partial(object, kind, args)
-          raise ArgumentError, "wrong number of arguments (given #{args.size}, expected 0..1)" if args.size > 1
-          State.from_state(args[0]).__send__(:partial_generate, object, kind)
-        end
-      end
-
-      module GeneratorMethods
-        module Object
-          def to_json(*args)
-            string = to_s
-            raise TypeError, "wrong argument type #{string.nil? ? 'nil' : string.class} (expected String)" unless ::String === string
-            Generator.__send__(:partial, string, :string, args)
+          def partial(object, kind, args)
+            raise ArgumentError, "wrong number of arguments (given #{args.size}, expected 0..1)" if args.size > 1
+            State.from_state(args[0]).__send__(:partial_generate, object, kind)
           end
         end
 
-        module Hash
-          def to_json(*args)
-            Generator.__send__(:partial, self, :object, args)
+        module GeneratorMethods
+          module Object
+            def to_json(*args)
+              string = to_s
+              raise TypeError, "wrong argument type #{string.nil? ? 'nil' : string.class} (expected String)" unless ::String === string
+              Generator.__send__(:partial, string, :string, args)
+            end
           end
-        end
 
-        module Array
-          def to_json(*args)
-            Generator.__send__(:partial, self, :array, args)
+          module Hash
+            def to_json(*args)
+              Generator.__send__(:partial, self, :object, args)
+            end
           end
-        end
 
-        module Integer
-          def to_json(*args)
-            Generator.__send__(:partial, self, :value, args)
+          module Array
+            def to_json(*args)
+              Generator.__send__(:partial, self, :array, args)
+            end
           end
-        end
 
-        module Float
-          def to_json(*args)
-            Generator.__send__(:partial, self, :float, args)
+          module Integer
+            def to_json(*args)
+              Generator.__send__(:partial, self, :value, args)
+            end
           end
-        end
 
-        module String
-          def to_json(*args)
-            Generator.__send__(:partial, self, :string, args)
+          module Float
+            def to_json(*args)
+              Generator.__send__(:partial, self, :float, args)
+            end
           end
-        end
 
-        module TrueClass
-          def to_json(*args)
-            Generator.__send__(:partial, self, :value, args)
+          module String
+            def to_json(*args)
+              Generator.__send__(:partial, self, :string, args)
+            end
           end
-        end
 
-        module FalseClass
-          def to_json(*args)
-            Generator.__send__(:partial, self, :value, args)
+          module TrueClass
+            def to_json(*args)
+              Generator.__send__(:partial, self, :value, args)
+            end
           end
-        end
 
-        module NilClass
-          def to_json(*args)
-            Generator.__send__(:partial, self, :value, args)
+          module FalseClass
+            def to_json(*args)
+              Generator.__send__(:partial, self, :value, args)
+            end
+          end
+
+          module NilClass
+            def to_json(*args)
+              Generator.__send__(:partial, self, :value, args)
+            end
           end
         end
       end
