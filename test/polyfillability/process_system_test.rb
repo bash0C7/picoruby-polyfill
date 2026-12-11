@@ -1,4 +1,5 @@
 require_relative "check"
+require "open3"
 
 check("Kernel#system with a command string", [true, false]) { [system("true"), system("false")] }
 check("Kernel#system with an unknown command", nil) { system("nonesuchcommand_for_the_probe") }
@@ -159,5 +160,221 @@ File.delete(File.join(probe_dir, "bin", "plain_in_path"))
 Dir.rmdir(File.join(probe_dir, "bin"))
 Dir.rmdir(File.join(probe_dir, "directory"))
 Dir.rmdir(probe_dir)
+
+def spawn_output(*args)
+  options = args.last.is_a?(Hash) ? args.pop : {}
+  reader, writer = IO.pipe
+  pid = spawn(*args, options.merge(out: writer))
+  writer.close
+  text = reader.read
+  reader.close
+  Process.wait(pid)
+  [text, $?.exitstatus]
+end
+
+def finished(thread)
+  thread.join(10) ? thread.value : nil
+end
+
+check("Kernel#spawn with an argument list", ["a b\n", 0]) { spawn_output("echo", "a b") }
+check("Kernel#spawn with a command string", ["a\nb\n", 0]) { spawn_output("echo a; echo b") }
+check("Kernel#spawn with a quote in an argument", ["it's\n", 0]) { spawn_output("echo", "it's") }
+check("Kernel#spawn returns the pid of the program", true) do
+  reader, writer = IO.pipe
+  pid = spawn("echo $$", out: writer)
+  writer.close
+  text = reader.read
+  reader.close
+  Process.wait(pid)
+  text.to_i == pid
+end
+check("Kernel#spawn with an environment", ["x y\n", 0]) { spawn_output({ "PROBE_VAR" => "x y" }, "sh", "-c", "echo \"$PROBE_VAR\"") }
+check("Kernel#spawn with an environment variable unset by nil", ["[unset]\n", 0]) do
+  ENV["PROBE_UNSET"] = "1"
+  result = spawn_output({ "PROBE_UNSET" => nil }, "sh", "-c", "echo \"[${PROBE_UNSET-unset}]\"")
+  ENV.delete("PROBE_UNSET")
+  result
+end
+check("Kernel#spawn with chdir:", ["/usr\n", 0]) { spawn_output("sh", "-c", "pwd -P", chdir: "/usr") }
+check_raises("Kernel#spawn with chdir: to a missing directory", Errno::ENOENT, "No such file or directory - /nonesuch_for_the_probe") { spawn("true", chdir: "/nonesuch_for_the_probe") }
+check("Kernel#spawn with out: to a pipe and err: to the child's out", ["a\nb\n", 0]) do
+  reader, writer = IO.pipe
+  pid = spawn("echo a; echo b >&2", out: writer, err: [:child, :out])
+  writer.close
+  text = reader.read
+  reader.close
+  Process.wait(pid)
+  [text, $?.exitstatus]
+end
+check("Kernel#spawn with [:out, :err] to a pipe", ["a\nb\n", 0]) do
+  reader, writer = IO.pipe
+  pid = spawn("echo a; echo b >&2", [:out, :err] => writer)
+  writer.close
+  text = reader.read
+  reader.close
+  Process.wait(pid)
+  [text, $?.exitstatus]
+end
+check("Kernel#spawn with err: to a pipe", ["b\n", 0]) do
+  reader, writer = IO.pipe
+  pid = spawn("echo a >/dev/null; echo b >&2", err: writer)
+  writer.close
+  text = reader.read
+  reader.close
+  Process.wait(pid)
+  [text, $?.exitstatus]
+end
+check("Kernel#spawn with in: from a pipe", ["hello", 0]) do
+  input_reader, input_writer = IO.pipe
+  output_reader, output_writer = IO.pipe
+  pid = spawn("cat", in: input_reader, out: output_writer)
+  input_reader.close
+  output_writer.close
+  input_writer.write("hello")
+  input_writer.close
+  text = output_reader.read
+  output_reader.close
+  Process.wait(pid)
+  [text, $?.exitstatus]
+end
+check("Kernel#spawn with out: to a file name", ["written\n", 0]) do
+  path = File.join(Dir.pwd, "process_spawn_probe.tmp")
+  pid = spawn("echo", "written", out: path)
+  Process.wait(pid)
+  text = File.read(path)
+  File.delete(path)
+  [text, $?.exitstatus]
+end
+check_raises("Kernel#spawn with a missing command", Errno::ENOENT, "No such file or directory - nonesuch_for_the_probe") { spawn("nonesuch_for_the_probe") }
+check_raises("Kernel#spawn with a missing command and arguments", Errno::ENOENT, "No such file or directory - nonesuch_for_the_probe") { spawn("nonesuch_for_the_probe", "a") }
+check_raises("Kernel#spawn with an unknown option", ArgumentError) { spawn("true", nonesuch_for_the_probe: 1) }
+check("Kernel#spawn is private", false) { Object.new.respond_to?(:spawn) }
+check("Process.spawn with an argument list", ["a b\n", 0]) do
+  reader, writer = IO.pipe
+  pid = Process.spawn("echo", "a b", out: writer)
+  writer.close
+  text = reader.read
+  reader.close
+  Process.wait(pid)
+  [text, $?.exitstatus]
+end
+
+check("Process.wait returns the pid and sets $?", [true, 3, true]) do
+  pid = spawn("exit 3")
+  [Process.wait(pid) == pid, $?.exitstatus, $?.pid == pid]
+end
+check("Process.waitpid returns the pid and sets $?", [true, 4]) do
+  pid = spawn("exit 4")
+  [Process.waitpid(pid) == pid, $?.exitstatus]
+end
+check("Process.wait2 returns the pid and the status", [true, 5, 5]) do
+  pid = spawn("exit 5")
+  result = Process.wait2(pid)
+  [result[0] == pid, result[1].exitstatus, $?.exitstatus]
+end
+check("Process.waitpid2 returns the pid and the status", [true, 6, 6]) do
+  pid = spawn("exit 6")
+  result = Process.waitpid2(pid)
+  [result[0] == pid, result[1].exitstatus, $?.exitstatus]
+end
+check("Process.wait with no argument waits for a spawned child", [true, 7]) do
+  pid = spawn("exit 7")
+  [Process.wait == pid, $?.exitstatus]
+end
+check("Process.wait with WNOHANG returns nil while the child runs", [nil, true, 0]) do
+  pid = spawn("sleep 1")
+  first = Process.wait(pid, Process::WNOHANG)
+  Process.wait(pid)
+  [first, $?.pid == pid, $?.exitstatus]
+end
+check_raises("Process.wait with no child", Errno::ECHILD, "No child processes") { Process.wait }
+
+check("Process.detach returns a thread whose value is the status", [true, 4, true, true]) do
+  pid = spawn("exit 4")
+  thread = Process.detach(pid)
+  status = finished(thread)
+  [status.is_a?(Process::Status), status.exitstatus, thread.pid == pid, status.pid == pid]
+end
+check("Process.detach thread is a Thread", true) do
+  thread = Process.detach(spawn("true"))
+  finished(thread)
+  thread.is_a?(Thread)
+end
+check("Process.detach of a pid that is not a child has no status", nil) { finished(Process.detach(99999999)) }
+
+probe_exec_file = File.join(Dir.pwd, "process_exec_probe.tmp")
+check("Kernel#exec with an environment", "x y\n") do
+  pid = fork { exec({ "PROBE_VAR" => "x y" }, "echo \"$PROBE_VAR\" > #{probe_exec_file}") }
+  Process.wait(pid)
+  text = File.read(probe_exec_file)
+  File.delete(probe_exec_file)
+  text
+end
+check("Kernel#exec with an environment variable unset by nil", "[unset]\n") do
+  ENV["PROBE_UNSET"] = "1"
+  pid = fork { exec({ "PROBE_UNSET" => nil }, "echo \"[${PROBE_UNSET-unset}]\" > #{probe_exec_file}") }
+  Process.wait(pid)
+  ENV.delete("PROBE_UNSET")
+  text = File.read(probe_exec_file)
+  File.delete(probe_exec_file)
+  text
+end
+check("Process.exec with an environment and an argument list", "q\n") do
+  pid = fork { Process.exec({ "PROBE_VAR" => "q" }, "sh", "-c", "echo \"$PROBE_VAR\" > #{probe_exec_file}") }
+  Process.wait(pid)
+  text = File.read(probe_exec_file)
+  File.delete(probe_exec_file)
+  text
+end
+
+check("Open3.capture2", ["hi\n", 0, true]) do
+  output, status = Open3.capture2("echo", "hi")
+  [output, status.exitstatus, status.success?]
+end
+check("Open3.capture2 with stdin_data", ["ABC", 0]) do
+  output, status = Open3.capture2("tr", "a-z", "A-Z", stdin_data: "abc")
+  [output, status.exitstatus]
+end
+check("Open3.capture2 with a command string and a failing status", ["", 3]) do
+  output, status = Open3.capture2("exit 3")
+  [output, status.exitstatus]
+end
+check("Open3.capture2e", ["a\nb\n", 0]) do
+  output, status = Open3.capture2e("sh", "-c", "echo a; echo b >&2")
+  [output, status.exitstatus]
+end
+check("Open3.capture3", ["a\n", "b\n", 2]) do
+  output, error, status = Open3.capture3("sh", "-c", "echo a; echo b >&2; exit 2")
+  [output, error, status.exitstatus]
+end
+check("Open3.capture3 with stdin_data", ["HELLO", "", 0]) do
+  output, error, status = Open3.capture3("tr", "a-z", "A-Z", stdin_data: "hello")
+  [output, error, status.exitstatus]
+end
+check("Open3.capture3 with more than a pipe buffer on stdout", [200000, "err\n", 0]) do
+  output, error, status = Open3.capture3("sh", "-c", "head -c 200000 /dev/zero; echo err >&2")
+  [output.size, error, status.exitstatus]
+end
+check("Open3.capture3 with an environment and chdir:", ["x y|/usr\n", "", 0]) do
+  output, error, status = Open3.capture3({ "PROBE_VAR" => "x y" }, "sh", "-c", "echo \"$PROBE_VAR|$(pwd -P)\"", chdir: "/usr")
+  [output, error, status.exitstatus]
+end
+check_raises("Open3.capture3 with a missing command", Errno::ENOENT, "No such file or directory - nonesuch_for_the_probe") { Open3.capture3("nonesuch_for_the_probe") }
+check("Open3.popen3 with a block", ["zz", "", 0, true]) do
+  Open3.popen3("cat") do |input, output, error, thread|
+    input.write("zz")
+    input.close
+    text = output.read
+    err = error.read
+    status = finished(thread)
+    [text, err, status.exitstatus, thread.pid == status.pid]
+  end
+end
+check("Open3.pipeline_r", ["ABC\n", [0, 0]]) do
+  Open3.pipeline_r("echo abc", "tr a-z A-Z") do |output, threads|
+    text = output.read
+    [text, threads.map { |thread| finished(thread).exitstatus }]
+  end
+end
 
 check_finish

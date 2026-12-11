@@ -1,0 +1,9 @@
+Process.spawn_option_pgroup: the spawned child runs under /bin/sh -c of mruby-io's IO._popen, which has no setpgid step, so Process.spawn raises ArgumentError for pgroup: and new_pgroup:
+Process.spawn_option_umask: IO._popen has no umask step, so Process.spawn raises ArgumentError for umask:
+Process.spawn_option_unsetenv_others: IO._popen starts the child with the parent's environment, so Process.spawn raises ArgumentError for unsetenv_others:
+Process.spawn_option_close_others: IO._popen closes every descriptor from 3 up in the child, so Process.spawn raises ArgumentError for close_others:
+Process.spawn_option_rlimit: IO._popen has no setrlimit step, so Process.spawn raises ArgumentError for rlimit_*:
+Process.spawn_option_redirect_above_2: IO._popen runs close_from(3) in the child, so Process.spawn raises ArgumentError for a redirect of a descriptor above 2
+Process.spawn_option_close: IO._popen has no way to close a descriptor in the child, so Process.spawn raises ArgumentError for a redirect to :close
+Open3.capture2_stdin_data_beyond_pipe_capacity: mruby-io's read and write block the whole VM, so the reader Thread cannot drain the pipe the child fills while the main thread writes stdin_data, and the call never returns (the same happens with IO.popen and a Thread)
+Open3.capture3_stdout_and_stderr_beyond_pipe_capacity: mruby-io's read blocks the whole VM, so the Thread reading one stream cannot run while the child waits to write the other, and the call never returns
