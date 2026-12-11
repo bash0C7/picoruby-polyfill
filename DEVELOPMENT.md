@@ -9,7 +9,7 @@ This repository is the gem `picoruby-polyfill`. The gem ships `picoruby/lib`, as
 | Part | Runs on | In the gem | Role |
 | --- | --- | --- | --- |
 | `picoruby/lib/<feature>.rb` | PicoRuby | Yes | Replacements for CRuby's standard library and C extensions. File names match CRuby's feature names |
-| `picoruby/lib/picoruby_polyfill.rb`, `picoruby/lib/picoruby_polyfill/` | PicoRuby | Yes | Methods and classes that make PicoRuby's core behave as CRuby's. `picoruby_polyfill.rb` requires each topic, then `thread` and `process_system` |
+| `picoruby/lib/picoruby_polyfill.rb`, `picoruby/lib/picoruby_polyfill/` | PicoRuby | Yes | Methods and classes that make PicoRuby's core behave as CRuby's. `picoruby_polyfill.rb` requires each topic, then `thread`, `picoruby_polyfill/cooperative_io` and `process_system` |
 | `test/polyfillability` | CRuby and PicoRuby | No | Polyfillability tests. Run the same code on CRuby and PicoRuby and compare the results |
 | `tools` | CRuby | No | Development scripts |
 

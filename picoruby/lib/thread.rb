@@ -121,6 +121,10 @@ class Thread
       @registry.delete(task.object_id)
     end
 
+    def __multi?
+      @registry.size > 1
+    end
+
     def __start_main
       @main = __adopt(Task.get("main") || Task.current)
     end
