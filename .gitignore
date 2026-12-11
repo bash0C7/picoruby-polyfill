@@ -1,2 +1,4 @@
 /tmp/
 /.bundle/
+/test/cache/
+/test/generated/

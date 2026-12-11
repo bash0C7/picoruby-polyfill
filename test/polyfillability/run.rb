@@ -14,7 +14,7 @@ REQUIRED_CONSTANTS = {
   "regexp" => ["Regexp::STEP_LIMIT", "needs a PicoRuby built with picoruby-bundler's examples/build_config/host-bundler.rb, whose Regexp is mruby-regexp, which defines Regexp::STEP_LIMIT"]
 }
 
-SETUP_DIR = File.join(ROOT, "tmp/polyfillability_test")
+SETUP_DIR = File.join(ROOT, "test/generated/polyfillability")
 
 require "bundler"
 ENV["BUNDLE_GEMFILE"] = File.join(ROOT, "Gemfile")

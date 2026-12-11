@@ -36,6 +36,6 @@ Change only this repository. Do not change PicoRuby itself, mruby, or installed 
 
 ## Before a commit
 
-- Run the whole suite with `PICORUBY=<binary> rake test`. The only SKIPs allowed are those with a reason in `<name>_unsupported.txt`, and those of a test in `REQUIRED_CONSTANTS` on a binary that lacks its constant.
+- Run the whole suite with `rake test`, which builds PicoRuby at the revision `bundler-picoruby` pins into `test/cache/picoruby/<revision>` once, reuses it, and rebuilds when the build config changes. `rake picoruby:clean` removes other revisions, and `PICORUBY=<binary> rake test` uses that binary instead. The only SKIPs allowed are those with a reason in `<name>_unsupported.txt`, and those of a test in `REQUIRED_CONSTANTS` on a binary that lacks its constant.
 - Write no comments in code. Put the reasons in the commit message body. Pass the changed Ruby files to `ruby tools/check_no_comments.rb <file>...` and confirm `0 comments`.
 - Write development tools in Ruby. Read code structure with Prism.

@@ -7,7 +7,7 @@ description: Use in picoruby-polyfill to close one difference in behavior betwee
 
 The goal is to close one difference, together with the rest of its kind, in a form guarded by tests. Follow CLAUDE.md for the rules and "Tests" in DEVELOPMENT.md for the shape of tests.
 
-`<binary>` is the path of the PicoRuby binary used for testing (the value of `PICORUBY`, or `picoruby` on `PATH`).
+`<binary>` is the path of the PicoRuby binary used for testing: the value of `PICORUBY`, or the binary `rake test` builds at `test/cache/picoruby/<revision>/build/host/bin/picoruby`.
 
 ## 1. Show the difference in output
 
@@ -15,7 +15,7 @@ Write a minimal probe in `tmp/` and run it on CRuby and PicoRuby. Load the setup
 
 ```
 ruby tmp/<probe>.rb
-<binary> -r tmp/polyfillability_test/setup.rb tmp/<probe>.rb
+<binary> -r test/generated/polyfillability/setup.rb tmp/<probe>.rb
 ```
 
 For a probe that loads gems, put a `Gemfile` in `tmp/<topic>/` with those gems, the plugin line from "Installing" in README, and `gem "picoruby-polyfill", path: "<this repository>"` so that the working tree is loaded. Run `bundle install` there and run the probe with `bundle picoruby exec`.

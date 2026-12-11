@@ -3,7 +3,7 @@ require "rbconfig"
 require "bundler"
 
 ROOT = File.expand_path("..", __dir__)
-SETUP_DIR = File.join(ROOT, "tmp/polyfillability_test")
+SETUP_DIR = File.join(ROOT, "test/generated/polyfillability")
 picoruby = ENV.fetch("PICORUBY", "picoruby")
 
 ENV["BUNDLE_GEMFILE"] = File.join(ROOT, "Gemfile")

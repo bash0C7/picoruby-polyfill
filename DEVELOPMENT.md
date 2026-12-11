@@ -34,10 +34,16 @@ The prism gem loads its FFI backend, `lib/prism/ffi.rb`, on every engine but CRu
 ## Tests
 
 ```
+rake test
+```
+
+`rake test` builds PicoRuby with `bundler-picoruby`'s build (`Bundler::Picoruby.build`) at the revision that `bundler-picoruby` pins, into `test/cache/picoruby/<revision>`. It builds once and reuses the result, and rebuilds when `bundler-picoruby`'s build config or its `mrbgems` change. `rake picoruby:clean` removes the directories of the other revisions. The binary is `test/cache/picoruby/<revision>/build/host/bin/picoruby`.
+
+```
 PICORUBY=<binary> rake test
 ```
 
-`<binary>` is a PicoRuby built as described in picoruby-bundler's README.
+runs the tests on `<binary>` and builds nothing. `<binary>` is a PicoRuby built as described in picoruby-bundler's README.
 
 | Task | What it checks |
 | --- | --- |
@@ -56,6 +62,8 @@ PicoRuby runs each test with the heap size `bundle picoruby exec` gives an app: 
 ```
 ruby test/polyfillability/run.rb <name> [<name>...]
 ```
+
+`run.rb` run directly uses `PICORUBY=<binary>`, or `picoruby` on `PATH` when `PICORUBY` is unset. The binary that `rake test` builds is `test/cache/picoruby/<revision>/build/host/bin/picoruby`.
 
 ### Tests in `test/polyfillability`
 
