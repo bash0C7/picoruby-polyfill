@@ -4,11 +4,22 @@ module JSON
   module Ext
     class ParserConfig
       class Run
+        NUMBERS = JSON::VERSION.split(".").map(&:to_i).freeze
+        UNICODE_AT_BACKSLASH = (NUMBERS <=> [2, 19, 0]) >= 0
+        CONTROL_ESCAPE_RAISES = (NUMBERS <=> [2, 18, 2]) >= 0
+        STRICT = (NUMBERS <=> [3, 0, 0]) >= 0
+        INVALID_ESCAPE_OPTION = (NUMBERS <=> [2, 19, 0]) >= 0
+        ON_LOAD_PROC_CHECK = (NUMBERS <=> [3, 1, 0]) >= 0
+        CHARACTER_COLUMNS = (NUMBERS <=> [3, 1, 0]) >= 0
+        UNSET = Object.new.freeze
+        CLAMPED = (NUMBERS <=> [2, 19, 8]) >= 0
+
         def initialize(source, options)
           @json = source
           @size = source.bytesize
           @pos = 0
           @nesting = 0
+          @frames = STRICT ? [] : nil
           @max_nesting = options[:max_nesting]
           @allow_nan = options[:allow_nan]
           @allow_trailing_comma = options[:allow_trailing_comma]
@@ -16,6 +27,8 @@ module JSON
           @symbolize_names = options[:symbolize_names]
           @freeze = options[:freeze]
           @on_load = options[:on_load]
+          @allow_invalid_escape = options[:allow_invalid_escape]
+          @allow_comments = options[:allow_comments]
           @on_duplicate_key = options[:on_duplicate_key]
           @decimal_class = options[:decimal_class]
           @decimal_method = options[:decimal_method]
@@ -41,7 +54,15 @@ module JSON
           when 48, 49, 50, 51, 52, 53, 54, 55, 56, 57
             push_value(parse_number)
           when 45
-            if @json.byteslice(@pos + 1, 8) == "Infinity"
+            if STRICT
+              if @allow_nan && @json.getbyte(@pos + 1) == 73
+                raise_error("unexpected token ", @pos, true) unless @json.byteslice(@pos, 9) == "-Infinity"
+                @pos += 9
+                push_value(-Float::INFINITY)
+              else
+                push_value(parse_number)
+              end
+            elsif @json.byteslice(@pos + 1, 8) == "Infinity"
               raise_error("unexpected token ", @pos, true) unless @allow_nan
               @pos += 9
               push_value(-Float::INFINITY)
@@ -59,6 +80,9 @@ module JSON
           when 73
             parse_nan_literal("Infinity", Float::INFINITY)
           when nil, 0
+            if STRICT && @pos < @size
+              raise_error("unexpected NULL byte: ", @pos, true)
+            end
             raise_error("unexpected end of input", @pos, false)
           else
             raise_error("unexpected character: ", @pos, true)
@@ -101,6 +125,7 @@ module JSON
 
         def skip_comment
           start = @pos
+          raise_error("unexpected token ", start, true) if STRICT && !@allow_comments
           @pos += 1
           case @json.getbyte(@pos)
           when 47
@@ -137,20 +162,28 @@ module JSON
             return push_value(finish_array([]))
           end
           check_nesting
+          frame = [:array, 0, :value, nil]
+          @frames << frame if STRICT
           result = [parse_any]
+          frame[1] = 1
+          frame[2] = :comma
           while true
             skip_whitespace
             byte = @json.getbyte(@pos)
             if byte == 44
               @pos += 1
+              frame[2] = :value
               if @allow_trailing_comma
                 skip_whitespace
                 next if @json.getbyte(@pos) == 93
               end
               result << parse_any
+              frame[1] += 1
+              frame[2] = :comma
             elsif byte == 93
               @pos += 1
               @nesting -= 1
+              @frames.pop if STRICT
               return push_value(finish_array(result))
             else
               raise_error("expected ',' or ']' after array value", @pos, false)
@@ -168,18 +201,26 @@ module JSON
           skip_whitespace
           if @json.getbyte(@pos) == 125
             @pos += 1
-            return push_value(finish_object({}, 0, start, nil))
+            return push_value(@freeze ? {}.freeze : {})
           end
           check_nesting
           raise_error("expected object key, got ", @pos, true) unless @json.getbyte(@pos) == 34
           result = {}
           count = 1
           duplicate = nil
+          frame = [:object, 0, :key, nil]
+          @frames << frame if STRICT
           key = parse_string(true)
+          frame[1] = 1
+          frame[2] = :colon
+          frame[3] = key
           skip_whitespace
           raise_error("expected ':' after object key", @pos, false) unless @json.getbyte(@pos) == 58
           @pos += 1
+          frame[2] = :value
           value = parse_any
+          frame[1] = 2
+          frame[2] = :comma
           duplicate = key if @on_duplicate_key != :ignore && duplicate.nil? && result.key?(key)
           result[key] = value
           while true
@@ -191,15 +232,22 @@ module JSON
               return push_value(finish_object(result, count, start, duplicate))
             elsif byte == 44
               @pos += 1
+              frame[2] = :key
               skip_whitespace
               next if @allow_trailing_comma && @json.getbyte(@pos) == 125
               raise_error("expected object key, got: ", @pos, true) unless @json.getbyte(@pos) == 34
               key = parse_string(true)
+              frame[1] += 1
+              frame[2] = :colon
+              frame[3] = key
               skip_whitespace
               raise_error("expected ':' after object key, got: ", @pos, true) unless @json.getbyte(@pos) == 58
               @pos += 1
+              frame[2] = :value
               count += 1
               value = parse_any
+              frame[1] += 1
+              frame[2] = :comma
               duplicate = key if @on_duplicate_key != :ignore && duplicate.nil? && result.key?(key)
               result[key] = value
             else
@@ -213,10 +261,11 @@ module JSON
             duplicate = duplicate.to_s if Symbol === duplicate
             line, column = position(start)
             if @on_duplicate_key == :raise
-              raise_parse_error("duplicate key #{duplicate.inspect} at line #{line} column #{column}", line, column)
+              raise_parse_error("duplicate key #{duplicate.inspect} at line #{line} column #{column}", line, column, duplicate)
             end
             JSON.deprecation_warning("detected duplicate key #{duplicate.inspect} in JSON object. This will raise an error in json 3.0 unless enabled via `allow_duplicate_key: true` at line #{line} column #{column}")
           end
+          @frames.pop if STRICT
           @freeze ? hash.freeze : hash
         end
 
@@ -304,16 +353,25 @@ module JSON
                 else
                   raise_error("incomplete surrogate pair at ", run, true)
                 end
+              elsif STRICT && (code & 0xFC00) == 0xDC00
+                raise_error("unpaired trailing surrogate at ", run, true)
               end
               result << [code].pack("U")
               pos += 1
               run = pos
             else
-              if byte >= 32
-                raise_error("invalid escape character in string: ", pos - 1, true)
-              elsif !@allow_control_characters
+              raise_error("unexpected end of input, expected closing \"", stop + 1, false) if byte == 0 && STRICT && !CHARACTER_COLUMNS
+              if byte < 32 && !@allow_control_characters
                 raise_error("Invalid unescaped newline character (\\n) in string: ", pos - 1, true) if byte == 10
+                raise_error("Invalid unescaped NULL character (\\0) in string: ", pos - 1, true) if byte == 0 && CHARACTER_COLUMNS
                 raise_error("invalid ASCII control character in string: ", pos - 1, true)
+              end
+              if @allow_invalid_escape
+                result << json.byteslice(pos, 1)
+                pos += 1
+                run = pos
+              elsif byte >= 32 || CONTROL_ESCAPE_RAISES
+                raise_error("invalid escape character in string: ", pos - 1, true)
               end
             end
           end
@@ -322,7 +380,7 @@ module JSON
         end
 
         def hex4(pos, stop, run)
-          raise_error("incomplete unicode character escape sequence at ", run, true) if pos > stop - 4
+          raise_error("incomplete unicode character escape sequence at ", UNICODE_AT_BACKSLASH ? pos - 2 : run, true) if pos > stop - 4
           code = 0
           json = @json
           i = 0
@@ -388,15 +446,31 @@ module JSON
 
         def position(at)
           json = @json
+          if CHARACTER_COLUMNS
+            start = at
+            start -= 1 while start > 0 && json.getbyte(start - 1) != 10
+            column = json.byteslice(start, at - start).size + 1
+            line = 1
+            start -= 1
+            while start >= 0
+              line += 1 if json.getbyte(start) == 10
+              start -= 1
+            end
+            return [line, column]
+          end
           index = at
           column = 0
           while index >= 0
             byte = index >= @size ? 0 : json.getbyte(index)
-            break if byte == 10
+            if byte == 10
+              line = 1
+              line += 1 if STRICT
+              break
+            end
             column += 1
             index -= 1
           end
-          line = 1
+          line ||= 1
           index -= 1
           while index >= 0
             line += 1 if json.getbyte(index) == 10
@@ -419,6 +493,12 @@ module JSON
             nul = rest.byteindex("\0")
             return nul ? rest.byteslice(0, nul) : rest
           end
+          if CHARACTER_COLUMNS
+            if length == 32
+              length -= 1 while length > 0 && (byte = json.getbyte(at + length)) && byte >= 0x80 && byte < 0xC0
+            end
+            return "'" + json.byteslice(at, length) + "'"
+          end
           while length > 0 && (byte = json.getbyte(at + length - 1)) >= 0x80 && byte < 0xC0
             length -= 1
           end
@@ -427,16 +507,38 @@ module JSON
         end
 
         def raise_error(message, at, with_fragment)
+          at = @size if CLAMPED && at > @size
           line, column = position(at)
           message += fragment(at) if with_fragment
           raise_parse_error("#{message} at line #{line} column #{column}", line, column)
         end
 
-        def raise_parse_error(message, line, column)
+        def raise_parse_error(message, line, column, duplicate = UNSET)
           error = JSON::ParserError.new(message)
           error.instance_variable_set(:@line, line)
           error.instance_variable_set(:@column, column)
+          error.instance_variable_set(:@json_path, json_path(duplicate)) if STRICT
           raise error
+        end
+
+        def json_path(duplicate)
+          path = []
+          last = @frames.size - 1
+          @frames.each_with_index do |frame, index|
+            count = frame[1]
+            if frame[0] == :array
+              path << (frame[2] == :comma ? count - 1 : count)
+            elsif index == last && !UNSET.equal?(duplicate)
+              path << duplicate
+            elsif count.odd?
+              path << frame[3]
+            elsif frame[2] == :comma && count >= 2
+              path << frame[3]
+            else
+              break
+            end
+          end
+          path
         end
       end
 
@@ -446,21 +548,32 @@ module JSON
         unless opts.nil? || Hash === opts
           raise TypeError, "wrong argument type #{opts.nil? ? 'nil' : opts.class} (expected Hash)"
         end
-        @options = {max_nesting: 100, on_duplicate_key: :deprecated}
+        @options = {max_nesting: 100, on_duplicate_key: Run::STRICT ? :raise : :deprecated}
+        unknown = []
         opts&.each do |key, value|
           case key
           when :max_nesting
             @options[key] = value ? value : 0
           when :allow_nan, :allow_trailing_comma, :allow_control_characters, :symbolize_names, :freeze
             @options[key] = value ? true : false
+          when :allow_invalid_escape
+            @options[key] = value ? true : false if Run::INVALID_ESCAPE_OPTION
+          when :allow_comments
+            @options[key] = value ? true : false if Run::STRICT
           when :on_load
-            @options[key] = value ? value : nil
+            @options[key] = value ? on_load_proc(value) : nil
           when :allow_duplicate_key
             @options[:on_duplicate_key] = value ? :ignore : :raise
           when :decimal_class
             configure_decimal_class(value) if value
+          else
+            unknown << key if Run::STRICT
           end
         end
+        unless unknown.empty?
+          raise ArgumentError, "unknown keyword#{unknown.size == 1 ? '' : 's'}: #{unknown.join(', ')}"
+        end
+        @options[:allow_comments] = true unless Run::STRICT
         @options.freeze
       end
 
@@ -478,6 +591,13 @@ module JSON
       end
 
       private
+
+      def on_load_proc(value)
+        return value unless Run::ON_LOAD_PROC_CHECK && !(Proc === value)
+        converted = value.respond_to?(:to_proc) ? value.to_proc : nil
+        raise TypeError, "on_load must be a Proc" unless Proc === converted
+        converted
+      end
 
       def configure_decimal_class(value)
         if value.respond_to?(:try_convert)

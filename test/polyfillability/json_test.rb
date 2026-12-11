@@ -1,7 +1,26 @@
 require_relative "check"
-gem "json", "2.18.0" if RUBY_ENGINE == "ruby"
+gem "json", ENV.fetch("JSON_VERSION", "2.18.0") if RUBY_ENGINE == "ruby"
 require "json"
 require "stringio"
+
+DEFAULT_VERSION = JSON::VERSION == "2.18.0"
+VERSION_NUMBERS = JSON::VERSION.split(".").map(&:to_i)
+
+def since(*numbers)
+  (VERSION_NUMBERS <=> numbers) >= 0
+end
+
+def verify(label, expected, &block)
+  DEFAULT_VERSION ? check(label, expected, &block) : observe(label, &block)
+end
+
+def verify_raises(label, klass, message, &block)
+  DEFAULT_VERSION ? check_raises(label, klass, message, &block) : observe(label, &block)
+end
+
+def verify_hex(label, expected, &block)
+  DEFAULT_VERSION ? check(label, expected, &block) : observe(label) { block.call.unpack1("H*") }
+end
 
 LS = [0x2028].pack("U")
 PS = [0x2029].pack("U")
@@ -57,15 +76,15 @@ check("JSON.parse reads float edge cases", [-0.0, 0.1, 123456789.12345679, 0.300
 end
 check("JSON.parse reads strings with escapes", [34, 92, 47, 8, 12, 10, 13, 9]) { JSON.parse('"\\"\\\\\\/\\b\\f\\n\\r\\t"').bytes }
 check("JSON.parse reads unicode escapes", "A\u{e9}\u{3042}\u{1F600}\u{1F600}") { JSON.parse('"\\u0041\\u00e9\\u3042\\ud83d\\ude00\\uD83D\\uDE00"') }
-check("JSON.parse reads a lone low surrogate as three bytes", [237, 176, 128, 120]) { JSON.parse('"\\udc00x"').bytes }
+verify("JSON.parse reads a lone low surrogate as three bytes", [237, 176, 128, 120]) { JSON.parse('"\\udc00x"').bytes }
 check("JSON.parse reads a NUL escape", [0]) { JSON.parse('"\\u0000"').bytes }
 check("JSON.parse reads multibyte strings", ["あい😀", "é"]) { JSON.parse('["あい😀","é"]') }
 check("JSON.parse reads arrays and objects", [[], {}, [1, [2, [3]]], {"a" => {"b" => [nil]}}]) do
   ["[]", "{}", "[1,[2,[3]]]", '{"a":{"b":[null]}}'].map { |s| JSON.parse(s) }
 end
 check("JSON.parse skips whitespace", [1, 2]) { JSON.parse(" \t\r\n[ 1 ,\n2 ] \n") }
-check("JSON.parse skips comments", [1, 2, 3]) { JSON.parse("[1, /* c */ 2, // x\n 3]") }
-check("JSON.parse reads a duplicated key as the last value", {"a" => 2}) { JSON.parse('{"a":1,"a":2}') }
+verify("JSON.parse skips comments", [1, 2, 3]) { JSON.parse("[1, /* c */ 2, // x\n 3]") }
+verify("JSON.parse reads a duplicated key as the last value", {"a" => 2}) { JSON.parse('{"a":1,"a":2}') }
 check("JSON.parse returns frozen keys", true) { JSON.parse('{"a":1}').keys[0].frozen? }
 check("JSON.parse returns unfrozen values by default", [false, false, false]) do
   r = JSON.parse('{"a":["b"]}')
@@ -82,8 +101,8 @@ check("JSON.parse takes a source that answers to_str", [1]) do
   end
   JSON.parse(source)
 end
-check("JSON.parse takes nil options", [1]) { JSON.parse("[1]", nil) }
-check("JSON.parse ignores unknown and string-keyed options", [[1], [1]]) { [JSON.parse("[1]", foo: 1), JSON.parse("[1]", "max_nesting" => 0)] }
+verify("JSON.parse takes nil options", [1]) { JSON.parse("[1]", nil) }
+verify("JSON.parse ignores unknown and string-keyed options", [[1], [1]]) { [JSON.parse("[1]", foo: 1), JSON.parse("[1]", "max_nesting" => 0)] }
 check_raises("JSON.parse raises TypeError for nil", TypeError, "no implicit conversion of nil into String") { JSON.parse(nil) }
 check_raises("JSON.parse raises TypeError for an Integer", TypeError, "no implicit conversion of Integer into String") { JSON.parse(1) }
 check_raises("JSON.parse raises TypeError for a Symbol", TypeError, "no implicit conversion of Symbol into String") { JSON.parse(:a) }
@@ -98,7 +117,7 @@ check("JSON.parse allow_nan reads NaN and Infinity", ["NaN", "Infinity", "-Infin
 end
 check_raises("JSON.parse raises for NaN by default", JSON::ParserError, "unexpected token 'NaN]' at line 1 column 2") { JSON.parse("[NaN]") }
 check_raises("JSON.parse raises for Infinity by default", JSON::ParserError, "unexpected token 'Infinity' at line 1 column 1") { JSON.parse("Infinity") }
-check_raises("JSON.parse raises for -Infinity by default", JSON::ParserError, "unexpected token '-Infinity' at line 1 column 1") { JSON.parse("-Infinity") }
+verify_raises("JSON.parse raises for -Infinity by default", JSON::ParserError, "unexpected token '-Infinity' at line 1 column 1") { JSON.parse("-Infinity") }
 check("JSON.parse allow_trailing_comma reads trailing commas", [[1, 2], {"a" => 1}, [1], {"a" => 1}]) do
   [JSON.parse("[1,2,]", allow_trailing_comma: true), JSON.parse('{"a":1,}', allow_trailing_comma: true),
    JSON.parse("[1,\n]", allow_trailing_comma: true), JSON.parse('{"a":1 , }', allow_trailing_comma: true)]
@@ -113,7 +132,7 @@ check("JSON.parse max_nesting false lifts the limit", [1]) { JSON.parse("[" * 15
 check("JSON.parse max_nesting 0 lifts the limit", [1]) { JSON.parse("[" * 150 + "1" + "]" * 150, max_nesting: 0).flatten }
 check("JSON.parse allow_duplicate_key true keeps the last value", {"a" => 2}) { JSON.parse('{"a":1,"a":2}', allow_duplicate_key: true) }
 check_raises("JSON.parse allow_duplicate_key false raises", JSON::ParserError, "duplicate key \"a\" at line 1 column 1") { JSON.parse('{"a":1,"a":2}', allow_duplicate_key: false) }
-check_raises("JSON.parse allow_duplicate_key false reports the object position", JSON::ParserError, "duplicate key \"a\" at line 1 column 2") do
+verify_raises("JSON.parse allow_duplicate_key false reports the object position", JSON::ParserError, "duplicate key \"a\" at line 1 column 2") do
   JSON.parse(%({"x":[1,\n {"a":1,"b":2,"a":2}]}), allow_duplicate_key: false)
 end
 check("JSON.parse allow_control_characters reads raw control characters", "a\nb\tc") { JSON.parse("\"a\nb\tc\"", allow_control_characters: true) }
@@ -135,17 +154,17 @@ check("JSON.parse array_class builds arrays", [TestArray, TestArray, [1, [2]]]) 
   r = JSON.parse("[1,[2]]", array_class: TestArray)
   [r.class, r[1].class, r.to_a.map { |v| v.is_a?(Array) ? v.to_a : v }]
 end
-check("JSON.parse create_additions calls json_create", [TestPoint, 1, 2]) do
+verify("JSON.parse create_additions calls json_create", [TestPoint, 1, 2]) do
   r = JSON.parse('{"json_class":"TestPoint","x":1,"y":2}', create_additions: true)
   [r.class, r.x, r.y]
 end
 check("JSON.parse create_additions false keeps the hash", {"json_class" => "TestPoint", "x" => 1, "y" => 2}) do
   JSON.parse('{"json_class":"TestPoint","x":1,"y":2}')
 end
-check_raises("JSON.parse create_additions raises for an unknown class", ArgumentError, "can't get const NoSuchClass: uninitialized constant NoSuchClass") do
+verify_raises("JSON.parse create_additions raises for an unknown class", ArgumentError, "can't get const NoSuchClass: uninitialized constant NoSuchClass") do
   JSON.parse('{"json_class":"NoSuchClass"}', create_additions: true)
 end
-check_raises("JSON.parse create_additions raises with symbolize_names", ArgumentError, "options :symbolize_names and :create_additions cannot be  used in conjunction") do
+verify_raises("JSON.parse create_additions raises with symbolize_names", ArgumentError, "options :symbolize_names and :create_additions cannot be  used in conjunction") do
   JSON.parse("{}", create_additions: true, symbolize_names: true)
 end
 check("JSON.parse on_load sees every value in order", ["a", 1, "b", [1, "b"], {"a" => [1, "b"]}]) do
@@ -182,14 +201,14 @@ check_raises("JSON.parse raises for an exponent without digits", JSON::ParserErr
 check_raises("JSON.parse raises for a leading dot", JSON::ParserError, "unexpected character: '.5' at line 1 column 1") { JSON.parse(".5") }
 check_raises("JSON.parse raises for a leading plus", JSON::ParserError, "unexpected character: '+1' at line 1 column 1") { JSON.parse("+1") }
 check_raises("JSON.parse raises for trailing tokens", JSON::ParserError, "unexpected token at end of stream '2' at line 1 column 3") { JSON.parse("1 2") }
-check_raises("JSON.parse raises for an unterminated comment", JSON::ParserError, "unterminated comment, expected closing '*/' at line 1 column 5") { JSON.parse("[1, /* abc") }
+verify_raises("JSON.parse raises for an unterminated comment", JSON::ParserError, "unterminated comment, expected closing '*/' at line 1 column 5") { JSON.parse("[1, /* abc") }
 check_raises("JSON.parse raises for a lone slash", JSON::ParserError, "unexpected token '/x]' at line 1 column 4") { JSON.parse("[1 /x]") }
-check_raises("JSON.parse raises for a NUL byte", JSON::ParserError, "unexpected end of input at line 1 column 1") { JSON.parse("\x00") }
+verify_raises("JSON.parse raises for a NUL byte", JSON::ParserError, "unexpected end of input at line 1 column 1") { JSON.parse("\x00") }
 check_raises("JSON.parse cuts the error fragment at 32 bytes", JSON::ParserError, "unexpected character: 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' at line 1 column 2") { JSON.parse("[" + "x" * 40 + "]") }
 check_raises("JSON.parse cuts the error fragment before a split multibyte character", JSON::ParserError, "unexpected character: 'ああああああああああ' at line 1 column 2") { JSON.parse("[" + "あ" * 12 + "]") }
-check_raises("JSON.parse drops a trailing multibyte character from the fragment", JSON::ParserError, "unexpected character: '' at line 1 column 1") { JSON.parse("あ") }
-check_raises("JSON.parse counts lines before the previous newline", JSON::ParserError, "unexpected character: 'x]' at line 2 column 2") { JSON.parse("[1,\n 2,\n x]") }
-check("JSON::ParserError#line gives the line", 1) do
+verify_raises("JSON.parse drops a trailing multibyte character from the fragment", JSON::ParserError, "unexpected character: '' at line 1 column 1") { JSON.parse("あ") }
+verify_raises("JSON.parse counts lines before the previous newline", JSON::ParserError, "unexpected character: 'x]' at line 2 column 2") { JSON.parse("[1,\n 2,\n x]") }
+verify("JSON::ParserError#line gives the line", 1) do
   begin
     JSON.parse("[1,\n x]")
   rescue JSON::ParserError => e
@@ -231,7 +250,7 @@ check("JSON::Ext::Parser#source returns a copy of its source", ["[1]", false]) d
   parser = JSON::Ext::Parser.new(source)
   [parser.source, parser.source.equal?(source)]
 end
-check("JSON::ParserOptions.prepare wraps object_class and array_class in on_load", [true, true]) do
+verify("JSON::ParserOptions.prepare wraps object_class and array_class in on_load", [true, true]) do
   opts = JSON::ParserOptions.prepare({object_class: TestHash, array_class: TestArray})
   [opts[:on_load].respond_to?(:call), opts.key?(:object_class)]
 end
@@ -252,31 +271,31 @@ check("JSON.load calls a proc for every value", [1, 2, [2], [1, [2]]]) do
   JSON.load("[1,[2]]", ->(v) { seen << v; v })
   seen
 end
-check("JSON.load creates objects from json_class by default", [TestPoint, 1, 2]) do
+verify("JSON.load creates objects from json_class by default", [TestPoint, 1, 2]) do
   r = JSON.load('{"json_class":"TestPoint","x":1,"y":2}')
   [r.class, r.x, r.y]
 end
-check("JSON.unsafe_load creates objects from json_class", [TestPoint, 1, 2]) do
+verify("JSON.unsafe_load creates objects from json_class", [TestPoint, 1, 2]) do
   r = JSON.unsafe_load('{"json_class":"TestPoint","x":1,"y":2}')
   [r.class, r.x, r.y]
 end
-check("JSON.load_default_options is a hash", {allow_nan: true, allow_blank: true, create_additions: nil}) { JSON.load_default_options }
-check("JSON.load_default_options= replaces the defaults", [{allow_nan: false}, {allow_nan: true, allow_blank: true, create_additions: nil}]) do
+verify("JSON.load_default_options is a hash", {allow_nan: true, allow_blank: true, create_additions: nil}) { JSON.load_default_options }
+verify("JSON.load_default_options= replaces the defaults", [{allow_nan: false}, {allow_nan: true, allow_blank: true, create_additions: nil}]) do
   original = JSON.load_default_options
   JSON.load_default_options = {allow_nan: false}
   replaced = JSON.load_default_options
   JSON.load_default_options = original
   [replaced, JSON.load_default_options]
 end
-check("JSON.unsafe_load_default_options is a hash", {max_nesting: false, allow_nan: true, allow_blank: true, create_additions: true}) { JSON.unsafe_load_default_options }
-check("JSON.unsafe_load_default_options= replaces the defaults", [{allow_nan: false}, true]) do
+verify("JSON.unsafe_load_default_options is a hash", {max_nesting: false, allow_nan: true, allow_blank: true, create_additions: true}) { JSON.unsafe_load_default_options }
+verify("JSON.unsafe_load_default_options= replaces the defaults", [{allow_nan: false}, true]) do
   original = JSON.unsafe_load_default_options
   JSON.unsafe_load_default_options = {allow_nan: false}
   replaced = JSON.unsafe_load_default_options
   JSON.unsafe_load_default_options = original
   [replaced, JSON.unsafe_load_default_options == original]
 end
-check("JSON.restore reads a document", [1]) { JSON.restore("[1]") }
+verify("JSON.restore reads a document", [1]) { JSON.restore("[1]") }
 check("JSON.[] parses a string and generates anything else", [[1], "[1]", "{\"a\":1}"]) { [JSON["[1]"], JSON[[1]], JSON[{"a" => 1}]] }
 check("Kernel#JSON parses a string and generates anything else", [[1], "[1]", 1]) { [JSON("[1]"), JSON([1]), JSON("1", symbolize_names: true)] }
 check("JSON.load_file reads a file", {"a" => 1}) do
@@ -297,15 +316,15 @@ check("JSON.load_file! reads a file with options", {a: 1}) do
     File.delete(path)
   end
 end
-check("JSON.create_id defaults to json_class", "json_class") { JSON.create_id }
-check("JSON.create_id= sets the id for the current thread", ["x", "json_class"]) do
+verify("JSON.create_id defaults to json_class", "json_class") { JSON.create_id }
+verify("JSON.create_id= sets the id for the current thread", ["x", "json_class"]) do
   JSON.create_id = "x"
   second = JSON.create_id
   JSON.create_id = "json_class"
   [second, JSON.create_id]
 end
 
-check("JSON.deprecation_warning is silent unless deprecation warnings are on", nil) { JSON.deprecation_warning("test message") }
+verify("JSON.deprecation_warning is silent unless deprecation warnings are on", nil) { JSON.deprecation_warning("test message") }
 check("Kernel#require does not load json features a second time", [false, false, false, false]) { [require("json"), require("json/common"), require("json/version"), require("json/ext")] }
 
 check("JSON.generate writes scalars", ["null", "true", "false", "\"s\"", "1"]) { [nil, true, false, "s", 1].map { |v| JSON.generate(v) } }
@@ -324,14 +343,14 @@ end
 check("JSON.generate escapes strings", "[\"a\\\"b\\\\c/d\\b\\f\\n\\r\\t\\u0001\\u001f\x7f\",\"あ😀\",\"#{LS}#{PS}\",\"</script>\"]") do
   JSON.generate(["a\"b\\c/d\b\f\n\r\t\x01\x1f\x7f", "あ😀", "#{LS}#{PS}", "</script>"])
 end
-check("JSON.generate script_safe escapes slashes and line separators", "[\"a\\\"b\\\\c\\/d\\u2028\\u2029あ<\\/script>\"]") do
+verify_hex("JSON.generate script_safe escapes slashes and line separators", "[\"a\\\"b\\\\c\\/d\\u2028\\u2029あ<\\/script>\"]") do
   JSON.generate(["a\"b\\c/d#{LS}#{PS}あ</script>"], script_safe: true)
 end
-check("JSON.generate escape_slash is script_safe", "[\"a\\/b\"]") { JSON.generate(["a/b"], escape_slash: true) }
+verify("JSON.generate escape_slash is script_safe", "[\"a\\/b\"]") { JSON.generate(["a/b"], escape_slash: true) }
 check("JSON.generate ascii_only escapes non-ASCII characters", "[\"\\u3042\\ud83d\\ude00\\u00e9\x7f\\u00ff\\u0100\\uffff\\ud800\\udc00\\udbff\\udfff\"]") do
   JSON.generate(["あ😀é\x7f\u{ff}\u{100}\u{ffff}\u{10000}\u{10ffff}"], ascii_only: true)
 end
-check("JSON.generate ascii_only and script_safe combine", "[\"\\u3042\\/\\u2028\"]") { JSON.generate(["あ/#{LS}"], ascii_only: true, script_safe: true) }
+verify("JSON.generate ascii_only and script_safe combine", "[\"\\u3042\\/\\u2028\"]") { JSON.generate(["あ/#{LS}"], ascii_only: true, script_safe: true) }
 check_raises("JSON.generate raises for invalid UTF-8", JSON::GeneratorError, "source sequence is illegal/malformed utf-8") { JSON.generate("a\xffb") }
 check("JSON::GeneratorError#invalid_object is the offending string", "a\xffb".b) do
   begin
@@ -363,7 +382,7 @@ check_raises("JSON.generate raises for a key whose to_s is not a String", TypeEr
   end
   JSON.generate({key => 1})
 end
-check("JSON.generate writes duplicate mixed keys by default", "{\"a\":1,\"a\":2}") { JSON.generate({"a" => 1, :a => 2}) }
+verify("JSON.generate writes duplicate mixed keys by default", "{\"a\":1,\"a\":2}") { JSON.generate({"a" => 1, :a => 2}) }
 check("JSON.generate allow_duplicate_key true writes duplicate mixed keys", "{\"a\":1,\"a\":2}") { JSON.generate({"a" => 1, :a => 2}, allow_duplicate_key: true) }
 check_raises("JSON.generate allow_duplicate_key false raises", JSON::GeneratorError, "detected duplicate key \"a\" in {\"a\" => 1, a: 2}") { JSON.generate({"a" => 1, :a => 2}, allow_duplicate_key: false) }
 check("JSON.generate writes mixed keys that do not collide", "{\"a\":1,\"b\":2}") { JSON.generate({"a" => 1, :b => 2}, allow_duplicate_key: false) }
@@ -380,9 +399,9 @@ check("JSON.generate takes all the layout options", "{\n\t\"a\"~: [\n\n\t\t1,\n\
 end
 check("JSON.generate ignores a nil indent", "[1]") { JSON.generate([1], indent: nil) }
 check_raises("JSON.generate raises for a non-String indent", TypeError, "wrong argument type Integer (expected String)") { JSON.generate([1], indent: 1) }
-check_raises("JSON.generate max_nesting raises past the limit", JSON::NestingError, "nesting of 2 is too deep. Did you try to serialize objects with circular references?") { JSON.generate([[[1]]], max_nesting: 2) }
-check_raises("JSON.generate max_nesting raises for objects", JSON::NestingError, "nesting of 2 is too deep. Did you try to serialize objects with circular references?") { JSON.generate({"a" => {"b" => {"c" => 1}}}, max_nesting: 2) }
-check_raises("JSON.generate max_nesting counts empty containers", JSON::NestingError, "nesting of 2 is too deep. Did you try to serialize objects with circular references?") { JSON.generate([[[]]], max_nesting: 2) }
+verify_raises("JSON.generate max_nesting raises past the limit", JSON::NestingError, "nesting of 2 is too deep. Did you try to serialize objects with circular references?") { JSON.generate([[[1]]], max_nesting: 2) }
+verify_raises("JSON.generate max_nesting raises for objects", JSON::NestingError, "nesting of 2 is too deep. Did you try to serialize objects with circular references?") { JSON.generate({"a" => {"b" => {"c" => 1}}}, max_nesting: 2) }
+verify_raises("JSON.generate max_nesting counts empty containers", JSON::NestingError, "nesting of 2 is too deep. Did you try to serialize objects with circular references?") { JSON.generate([[[]]], max_nesting: 2) }
 check("JSON.generate max_nesting allows the limit and lifts it with 0, false and nil", ["[[[1]]]", "[[[1]]]", "[[[1]]]", "[[[1]]]"]) do
   [JSON.generate([[[1]]], max_nesting: 3), JSON.generate([[[1]]], max_nesting: 0), JSON.generate([[[1]]], max_nesting: false), JSON.generate([[[1]]], max_nesting: nil)]
 end
@@ -391,12 +410,12 @@ check("JSON.generate defaults to 100 levels of nesting", 200) do
   99.times { a = [a] }
   JSON.generate(a).size
 end
-check_raises("JSON.generate raises for 101 levels of nesting", JSON::NestingError, "nesting of 100 is too deep. Did you try to serialize objects with circular references?") do
+verify_raises("JSON.generate raises for 101 levels of nesting", JSON::NestingError, "nesting of 100 is too deep. Did you try to serialize objects with circular references?") do
   a = []
   100.times { a = [a] }
   JSON.generate(a)
 end
-check_raises("JSON.generate raises for a circular array", JSON::NestingError, "nesting of 100 is too deep. Did you try to serialize objects with circular references?") do
+verify_raises("JSON.generate raises for a circular array", JSON::NestingError, "nesting of 100 is too deep. Did you try to serialize objects with circular references?") do
   a = []
   a << a
   JSON.generate(a)
@@ -441,7 +460,7 @@ check("JSON.generate writes to an IO", [true, "[1]"]) do
 end
 check_raises("JSON.generate raises TypeError for an IO in place of options", TypeError, "wrong argument type StringIO (expected Hash)") { JSON.generate({"a" => 1}, StringIO.new) }
 check_raises("JSON.generate raises TypeError for non-Hash options", TypeError, "wrong argument type Integer (expected Hash)") { JSON.generate([1], 5) }
-check("JSON.generate ignores string-keyed and unknown options", ["[1]", "[1]"]) { [JSON.generate([1], "indent" => " "), JSON.generate([1], foo: 1)] }
+verify("JSON.generate ignores string-keyed and unknown options", ["[1]", "[1]"]) { [JSON.generate([1], "indent" => " "), JSON.generate([1], foo: 1)] }
 check("JSON.generate takes a State as options", "{\n \"a\":1\n}") { JSON.generate({"a" => 1}, JSON::State.new(indent: " ", object_nl: "\n")) }
 check("JSON.generate writes a Fragment as given", "[[1,2]]") { JSON.generate([JSON::Fragment.new("[1,2]")]) }
 check("JSON.generate strict writes core types and symbols", "[1,\"a\",null,1.5,true,{\"a\":1},\"s\"]") { JSON.generate([1, "a", nil, 1.5, true, {"a" => 1}, :s], strict: true) }
@@ -470,10 +489,10 @@ check("JSON.pretty_generate takes an object that answers to_hash", "[\n 1\n]") d
   JSON.pretty_generate([1], options)
 end
 check_raises("JSON.pretty_generate raises TypeError for non-Hash options", TypeError, "can't convert Integer into Hash") { JSON.pretty_generate([1], 5) }
-check("JSON.fast_generate generates like generate", "[1]") { JSON.fast_generate([1]) }
-check("JSON.unparse generates like generate", "[1]") { JSON.unparse([1]) }
-check("JSON.fast_unparse generates like generate", "[1]") { JSON.fast_unparse([1]) }
-check("JSON.pretty_unparse generates like pretty_generate", "[\n  1\n]") { JSON.pretty_unparse([1]) }
+verify("JSON.fast_generate generates like generate", "[1]") { JSON.fast_generate([1]) }
+verify("JSON.unparse generates like generate", "[1]") { JSON.unparse([1]) }
+verify("JSON.fast_unparse generates like generate", "[1]") { JSON.fast_unparse([1]) }
+verify("JSON.pretty_unparse generates like pretty_generate", "[\n  1\n]") { JSON.pretty_unparse([1]) }
 check("JSON.dump writes with allow_nan and no nesting limit", ["{\"a\":1}", "null", "\"x\"", "NaN", "[[[]]]"]) do
   [JSON.dump({"a" => 1}), JSON.dump(nil), JSON.dump("x"), JSON.dump(Float::NAN), JSON.dump([[[]]], 5)]
 end
@@ -482,15 +501,15 @@ check("JSON.dump writes to an IO and returns it", [true, "{\"a\":1}"]) do
   r = JSON.dump({"a" => 1}, io)
   [r.equal?(io), io.string]
 end
-check_raises("JSON.dump raises ArgumentError past the depth limit", ArgumentError, "exceed depth limit") { JSON.dump([[[1]]], 2) }
+verify_raises("JSON.dump raises ArgumentError past the depth limit", ArgumentError, "exceed depth limit") { JSON.dump([[[1]]], 2) }
 check("JSON.dump takes generate options", "{  \"a\":[\n    1\n  ]}") { JSON.dump({"a" => [1]}, indent: "  ", array_nl: "\n") }
 check("JSON.dump takes options after an IO", "[\n 1,\n 2\n]") do
   io = StringIO.new
   JSON.dump([1, 2], io, indent: " ", array_nl: "\n")
   io.string
 end
-check("JSON.dump_default_options is a hash", {max_nesting: false, allow_nan: true}) { JSON.dump_default_options }
-check("JSON.dump_default_options= replaces the defaults", [{allow_nan: false}, true]) do
+verify("JSON.dump_default_options is a hash", {max_nesting: false, allow_nan: true}) { JSON.dump_default_options }
+verify("JSON.dump_default_options= replaces the defaults", [{allow_nan: false}, true]) do
   original = JSON.dump_default_options
   JSON.dump_default_options = {allow_nan: false}
   replaced = JSON.dump_default_options
@@ -508,7 +527,7 @@ check("JSON.state= sets the state class", JSON::Ext::Generator::State) do
   JSON.state = original
   JSON.state
 end
-check("Kernel#j prints the generated JSON", "[1,{\"a\":NaN}]\n") do
+verify("Kernel#j prints the generated JSON", "[1,{\"a\":NaN}]\n") do
   out = StringIO.new
   saved = $stdout
   $stdout = out
@@ -519,7 +538,7 @@ check("Kernel#j prints the generated JSON", "[1,{\"a\":NaN}]\n") do
   end
   out.string
 end
-check("Kernel#jj prints the pretty JSON", "[\n  1,\n  NaN\n]\n") do
+verify("Kernel#jj prints the pretty JSON", "[\n  1,\n  NaN\n]\n") do
   out = StringIO.new
   saved = $stdout
   $stdout = out
@@ -549,8 +568,8 @@ check("JSON::Ext::Generator::GeneratorMethods::Hash#to_json takes a State or opt
   [[1, 2].to_json(JSON::State.new(indent: " ", array_nl: "\n")), [1, 2].to_json({indent: " ", array_nl: "\n"}), [1].to_json(5), [1].to_json(nil)]
 end
 check("JSON::Ext::Generator::GeneratorMethods::Array#to_json continues at the depth of the State", "[\n  1\n ]") { [1].to_json(JSON::State.new(indent: " ", array_nl: "\n", depth: 1)) }
-check_raises("JSON::Ext::Generator::GeneratorMethods::Object#to_json raises for two arguments", ArgumentError, "wrong number of arguments (given 2, expected 0..1)") { 1.to_json(1, 2) }
-check_raises("JSON::Ext::Generator::GeneratorMethods::Hash#to_json raises for two arguments", ArgumentError, "wrong number of arguments (given 2, expected 0..1)") { {}.to_json(1, 2) }
+verify_raises("JSON::Ext::Generator::GeneratorMethods::Object#to_json raises for two arguments", ArgumentError, "wrong number of arguments (given 2, expected 0..1)") { 1.to_json(1, 2) }
+verify_raises("JSON::Ext::Generator::GeneratorMethods::Hash#to_json raises for two arguments", ArgumentError, "wrong number of arguments (given 2, expected 0..1)") { {}.to_json(1, 2) }
 
 state = JSON::State.new
 check("JSON::Ext::Generator::State#indent defaults to an empty frozen string", ["", true, "UTF-8"]) { [state.indent, state.indent.frozen?, state.indent.encoding.to_s] }
@@ -565,14 +584,14 @@ check("JSON::Ext::Generator::State#allow_nan? defaults to false", false) { state
 check("JSON::Ext::Generator::State#ascii_only? defaults to false", false) { state.ascii_only? }
 check("JSON::Ext::Generator::State#script_safe defaults to false", false) { state.script_safe }
 check("JSON::Ext::Generator::State#script_safe? defaults to false", false) { state.script_safe? }
-check("JSON::Ext::Generator::State#escape_slash defaults to false", false) { state.escape_slash }
-check("JSON::Ext::Generator::State#escape_slash? defaults to false", false) { state.escape_slash? }
+verify("JSON::Ext::Generator::State#escape_slash defaults to false", false) { state.escape_slash }
+verify("JSON::Ext::Generator::State#escape_slash? defaults to false", false) { state.escape_slash? }
 check("JSON::Ext::Generator::State#strict defaults to false", false) { state.strict }
 check("JSON::Ext::Generator::State#strict? defaults to false", false) { state.strict? }
 check("JSON::Ext::Generator::State#check_circular? is true while max_nesting is set", [true, false]) { [state.check_circular?, JSON::State.new(max_nesting: 0).check_circular?] }
 check("JSON::Ext::Generator::State#as_json defaults to false", false) { state.as_json }
-check("JSON::Ext::Generator::State#to_h lists the configuration", {indent: "", space: "", space_before: "", object_nl: "", array_nl: "", as_json: false, allow_nan: false, ascii_only: false, max_nesting: 100, script_safe: false, strict: false, depth: 0, buffer_initial_length: 1024}) { state.to_h }
-check("JSON::Ext::Generator::State#to_h reflects options", {indent: "  ", space: "", space_before: "", object_nl: "", array_nl: "", as_json: false, allow_nan: true, ascii_only: false, max_nesting: 5, script_safe: false, strict: false, depth: 0, buffer_initial_length: 1024}) do
+verify("JSON::Ext::Generator::State#to_h lists the configuration", {indent: "", space: "", space_before: "", object_nl: "", array_nl: "", as_json: false, allow_nan: false, ascii_only: false, max_nesting: 100, script_safe: false, strict: false, depth: 0, buffer_initial_length: 1024}) { state.to_h }
+verify("JSON::Ext::Generator::State#to_h reflects options", {indent: "  ", space: "", space_before: "", object_nl: "", array_nl: "", as_json: false, allow_nan: true, ascii_only: false, max_nesting: 5, script_safe: false, strict: false, depth: 0, buffer_initial_length: 1024}) do
   JSON::State.new(indent: "  ", max_nesting: 5, allow_nan: true).to_h
 end
 check("JSON::Ext::Generator::State#to_h includes allow_duplicate_key once set", true) { JSON::State.new(allow_duplicate_key: true).to_h[:allow_duplicate_key] }
@@ -617,14 +636,14 @@ check("JSON::Ext::Generator::State#ascii_only= sets ascii_only", [true, false]) 
   s.ascii_only = false
   r << s.ascii_only?
 end
-check("JSON::Ext::Generator::State#script_safe= sets script_safe and its aliases", [true, true, true, true, false]) do
+verify("JSON::Ext::Generator::State#script_safe= sets script_safe and its aliases", [true, true, true, true, false]) do
   s = JSON::State.new
   s.script_safe = true
   r = [s.script_safe, s.script_safe?, s.escape_slash, s.escape_slash?]
   s.escape_slash = false
   r << s.script_safe
 end
-check("JSON::Ext::Generator::State#escape_slash= sets script_safe", [true, true]) { s = JSON::State.new; s.escape_slash = true; [s.script_safe, s.escape_slash] }
+verify("JSON::Ext::Generator::State#escape_slash= sets script_safe", [true, true]) { s = JSON::State.new; s.escape_slash = true; [s.script_safe, s.escape_slash] }
 check("JSON::Ext::Generator::State#strict= sets strict", [true, true, false]) do
   s = JSON::State.new
   s.strict = true
@@ -648,9 +667,9 @@ check("JSON::Ext::Generator::State#as_json= takes a Proc or an object with to_pr
   s.as_json = :to_s
   r << s.as_json.class
 end
-check_raises("JSON::Ext::Generator::State#as_json= raises for nil", TypeError, "no implicit conversion of nil into Proc") { JSON::State.new.as_json = nil }
+verify_raises("JSON::Ext::Generator::State#as_json= raises for nil", TypeError, "no implicit conversion of nil into Proc") { JSON::State.new.as_json = nil }
 
-check_raises("JSON::Ext::Generator::State#as_json= raises for an Integer", TypeError, "no implicit conversion of Integer into Proc") { JSON::State.new.as_json = 1 }
+verify_raises("JSON::Ext::Generator::State#as_json= raises for an Integer", TypeError, "no implicit conversion of Integer into Proc") { JSON::State.new.as_json = 1 }
 check("JSON::Ext::Generator::State#configure sets options and returns the state", [true, "z"]) do
   s = JSON::State.new
   [s.configure(indent: "z").equal?(s), s.indent]
@@ -667,8 +686,8 @@ check("JSON::Ext::Generator::State#configure takes an object with to_h", "w") do
   JSON::State.new.configure(options).indent
 end
 check_raises("JSON::Ext::Generator::State#configure raises for an Integer", TypeError, "can't convert Integer into Hash") { JSON::State.new.configure(1) }
-check("JSON::Ext::Generator::State#[] reads a setting", ["x", "x", nil]) { s = JSON::State.new(indent: "x"); [s[:indent], s["indent"], s[:nope]] }
-check("JSON::Ext::Generator::State#[]= writes a setting or an instance variable", [1, "i", 1, [:@foo]]) do
+verify("JSON::Ext::Generator::State#[] reads a setting", ["x", "x", nil]) { s = JSON::State.new(indent: "x"); [s[:indent], s["indent"], s[:nope]] }
+verify("JSON::Ext::Generator::State#[]= writes a setting or an instance variable", [1, "i", 1, [:@foo]]) do
   s = JSON::State.new
   s[:foo] = 1
   s[:indent] = "i"
@@ -703,7 +722,7 @@ check_raises("JSON::Ext::Generator::State.generate raises for the wrong arity", 
 check("JSON::Fragment#json returns the text", "[1]") { JSON::Fragment.new("[1]").json }
 check("JSON::Fragment#json= replaces the text", "2") { f = JSON::Fragment.new("1"); f.json = "2"; f.json }
 check("JSON::Fragment#to_json returns the text as is", "x") { JSON::Fragment.new("x").to_json }
-check_raises("JSON::Fragment.new raises TypeError for a non-String", TypeError, " no implicit conversion of Integer into String") { JSON::Fragment.new(1) }
+verify_raises("JSON::Fragment.new raises TypeError for a non-String", TypeError, " no implicit conversion of Integer into String") { JSON::Fragment.new(1) }
 
 coder = JSON::Coder.new
 check("JSON::Coder#dump generates JSON for core types", "[1,\"a\",null]") { coder.dump([1, "a", nil]) }
@@ -731,6 +750,83 @@ end
 check("JSON.parse round trips what generate writes", true) do
   value = {"a" => [1, 2.5, "x\ny", nil, true, false, {"b" => "あ😀"}], "c" => {}, "d" => [], "e" => -1.5e-7, "f" => 12345678901234567890}
   JSON.parse(JSON.generate(value)) == value && JSON.parse(JSON.pretty_generate(value)) == value
+end
+
+if since(2, 19)
+  observe("JSON::GeneratorMethods#to_json writes core types and falls back to to_s") do
+    [[1, "a", nil, true, false, 1.5, [1], {"a" => 1}, :s].map(&:to_json), TestObject.new.to_json, [1, 2].to_json(indent: " ", array_nl: "\n"), 1.to_json(1, 2)]
+  end
+  observe("JSON::Ext::Generator::State#_generate_no_fallback generates without calling to_json on subclasses") do
+    s = JSON::State.new(indent: " ", array_nl: "\n")
+    [s._generate_no_fallback([1, TestString.new("x")]), s._generate_no_fallback(TestHash[[["a", 1]]])]
+  end
+  observe("JSON::Ext::Generator::State._generate_no_fallback generates from options") do
+    [JSON::State._generate_no_fallback([1], {indent: " ", array_nl: "\n"}, nil), JSON::State._generate_no_fallback("a", nil, nil)]
+  end
+end
+
+if since(3, 0)
+  observe("JSON::ParserError#json_path locates the error in the document") do
+    ['{"a":[1,{"b":x}]}', '[1,[2,3 4]]', '{"a":1,"a":2}', '{"a":{"b":1,"b":2}}', "[1, ", '{"a":', '{"a":1 "b":2}'].map do |source|
+      begin
+        JSON.parse(source)
+      rescue JSON::ParserError => e
+        [e.message, e.json_path]
+      end
+    end
+  end
+  observe("JSON::ParserError#json_path follows symbolized keys") do
+    begin
+      JSON.parse('{"a":{"b":x}}', symbolize_names: true)
+    rescue JSON::ParserError => e
+      e.json_path
+    end
+  end
+  observe("JSON.parse allow_comments reads comments only when it is set") do
+    [JSON.parse("[1, /* c */ 2, // x\n 3]", allow_comments: true), (JSON.parse("[1, /* c */ 2]") rescue [$!.class, $!.message]), (JSON.parse("[1] // c", allow_comments: false) rescue [$!.class, $!.message])]
+  end
+  observe("JSON.parse raises for unknown options") do
+    [(JSON.parse("[1]", foo: 1) rescue [$!.class, $!.message]), (JSON.parse("[1]", foo: 1, bar: 2) rescue [$!.class, $!.message])]
+  end
+  observe("JSON.generate raises for unknown options") do
+    [(JSON.generate([1], foo: 1) rescue [$!.class, $!.message]), (JSON.generate([1], foo: 1, bar: 2) rescue [$!.class, $!.message])]
+  end
+  observe("JSON::Ext::Generator::State#sort_keys defaults to false and takes true or a Proc") do
+    s = JSON::State.new
+    first = s.sort_keys
+    s.sort_keys = true
+    second = s.sort_keys.class
+    s.sort_keys = ->(h) { h.sort.reverse.to_h }
+    [first, second, JSON.generate({"b" => 1, "a" => 2, "c" => 3}, sort_keys: true), s.generate({"b" => 1, "a" => 2, "c" => 3}), (s.sort_keys = 1 rescue [$!.class, $!.message])]
+  end
+  observe("JSON::Ext::Generator::State#sort_keys= sorts keys of nested objects") do
+    s = JSON::State.new(sort_keys: true)
+    s.generate({"b" => {"z" => 1, "y" => 2}, "a" => [{"d" => 1, "c" => 2}]})
+  end
+  observe("JSON::Ext::Generator::State.default_sort_keys_proc= takes only a Proc") do
+    [(JSON::State.default_sort_keys_proc = 1 rescue [$!.class, $!.message]), (JSON::State.default_sort_keys_proc = ->(h) { h.sort.to_h } rescue [$!.class, $!.message])]
+  end
+  observe("JSON.generate raises for mixed key types that collide unless allow_duplicate_key is set") do
+    [(JSON.generate({"a" => 1, :a => 2}) rescue [$!.class, $!.message]), JSON.generate({"a" => 1, :a => 2}, allow_duplicate_key: true)]
+  end
+end
+
+if since(3, 1)
+  observe("JSON::Ext::Generator::State#rfc8785? is false by default") { JSON::State.new.rfc8785? }
+  observe("JSON::Ext::Generator::State#rfc8785= writes numbers and sorts keys as RFC 8785 says") do
+    s = JSON::State.new
+    s.rfc8785 = true
+    [s.rfc8785?, s.generate([1, 1.5, 1e21, 1e-7, -0.0, 100.0, 2**60, [0.1, 1e30]]), JSON.generate([0.1, 1e30, 123456789.125], rfc8785: true)]
+  end
+  observe("JSON::Ext::Generator::State#rfc8785= refuses layout options") do
+    [(JSON::State.new(rfc8785: true, indent: " ") rescue [$!.class, $!.message]), (JSON.generate([1], rfc8785: true, allow_nan: true) rescue [$!.class, $!.message]), (s = JSON::State.new(indent: " "); s.rfc8785 = true; s.generate([1]) rescue [$!.class, $!.message])]
+  end
+  observe("JSON::Ext::Generator::State.rfc8785_number_formatter_proc= can be set once") do
+    [(JSON::State.rfc8785_number_formatter_proc = 1 rescue [$!.class, $!.message]), (JSON::State.rfc8785_number_formatter_proc = ->(n) { n.to_s } rescue [$!.class, $!.message])]
+  end
+  observe("JSON::Ext::Generator::State.rfc8785_sort_keys_proc= can be set once") do
+    [(JSON::State.rfc8785_sort_keys_proc = 1 rescue [$!.class, $!.message]), (JSON::State.rfc8785_sort_keys_proc = ->(h, a) { h } rescue [$!.class, $!.message])]
+  end
 end
 
 check_finish

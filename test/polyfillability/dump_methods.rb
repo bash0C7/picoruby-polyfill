@@ -56,22 +56,30 @@ TIME_ADDED = <<~'RUBY'
 RUBY
 
 JSON_API = <<~'RUBY'
+  gem "json", ARGV[0] if ARGV[0]
   require "json"
   lines = JSON.singleton_methods.reject { |n| n.start_with?("_") }.map { |n| "JSON.#{n}" }
   %w[JSON::Coder JSON::Fragment JSON::Ext::Generator::State JSON::Ext::ParserConfig JSON::Ext::Parser JSON::GeneratorError JSON::ParserError JSON::ParserOptions].each do |name|
-    klass = Object.const_get(name)
+    next if name == "JSON::ParserOptions" && !JSON.constants.include?(:ParserOptions)
+    klass = JSON.const_defined?(name.delete_prefix("JSON::")) ? Object.const_get(name) : next
     methods = klass.instance_methods(false)
     methods = %i[json json= to_json] & methods if name == "JSON::Fragment"
     methods.each { |n| lines << "#{name}##{n}" }
     singleton = name == "JSON::Fragment" ? [] : klass.singleton_methods(false)
     singleton.each { |n| lines << "#{name}.#{n}" }
   end
-  JSON::Ext::Generator::GeneratorMethods.constants.each { |c| lines << "JSON::Ext::Generator::GeneratorMethods::#{c}#to_json" }
-  lines.concat(%w[Kernel#j Kernel#jj Kernel#JSON])
+  if JSON::Ext::Generator.const_defined?(:GeneratorMethods)
+    JSON::Ext::Generator::GeneratorMethods.constants.each { |c| lines << "JSON::Ext::Generator::GeneratorMethods::#{c}#to_json" }
+  else
+    lines << "JSON::GeneratorMethods#to_json"
+  end
+  lines.concat(%w[Kernel#j Kernel#jj].select { |n| Kernel.private_method_defined?(n.delete_prefix("Kernel#")) })
+  lines << "Kernel#JSON"
   puts lines
 RUBY
 
 JSON_ADD = <<~'RUBY'
+  gem "json", ARGV[0] if ARGV[0]
   require "rbconfig"
   gems = File.join(RbConfig::CONFIG["rubylibprefix"], "gems", RbConfig::CONFIG["ruby_version"], "gems")
   %w[ostruct bigdecimal].each do |name|
@@ -150,6 +158,11 @@ lists["yaml"] = lines_for(Psych)
 lists["json"] = cruby("--disable-gems", "-e", JSON_API)
 
 lists["json_add"] = cruby("--disable-gems", "-e", JSON_ADD)
+
+{"2.19" => "2.19.3", "3.0" => "3.0.1", "3.1" => "3.1.0", "3.2" => "3.2.0"}.each do |minor, version|
+  lists["json_#{minor}"] = cruby("-e", JSON_API, version)
+end
+lists["json_add_2.19"] = cruby("-e", JSON_ADD, "2.19.3")
 
 parts = { "bigdecimal" => %w[bigdecimal bigdecimal_math] }
 parts.each do |name, tests|

@@ -2,7 +2,8 @@ require_relative "check"
 require "open3"
 require "rbconfig"
 
-CRUBY_PRELUDE = 'gem "json", "2.18.0"'
+JSON_VERSION = ENV.fetch("JSON_VERSION", "2.18.0")
+CRUBY_PRELUDE = "gem \"json\", \"#{JSON_VERSION}\""
 PICORUBY_PRELUDE = <<~'RUBY'
   setup = File.read(ENV["PICO_SETUP"]).lines.reject { |line| line.include?('require "rubygems"') }.join
   eval(setup)
@@ -89,7 +90,12 @@ end
 lines = out.lines.map(&:chomp)
 check("Kernel#require json/common alone runs the script to the end", true) { status.success? }
 EXPECTED.each_with_index do |expected, i|
-  check("Kernel#require json/common alone prints #{expected[/\A[^:]+/]}", expected) { lines[i] }
+  label = "Kernel#require json/common alone prints #{expected[/\A[^:]+/]}"
+  if JSON_VERSION == "2.18.0"
+    check(label, expected) { lines[i] }
+  else
+    observe(label) { lines[i] }
+  end
 end
 check("Kernel#require json/common alone prints nothing else", EXPECTED.size) { lines.size }
 

@@ -19,6 +19,21 @@ $LOAD_PATH.unshift(*specs["bundler-picoruby"].first.full_require_paths)
 require "bundler/picoruby"
 Bundler::Picoruby.write(SETUP_DIR, definition.dependencies, specs)
 
+JSON_VERSION = ENV["JSON_VERSION"]
+JSON_MINOR = JSON_VERSION&.split(".")&.first(2)&.join(".")
+if JSON_VERSION
+  json_lib = File.join(RbConfig::CONFIG["rubylibprefix"], "gems", RbConfig::CONFIG["ruby_version"], "gems", "json-#{JSON_VERSION}", "lib")
+  if File.directory?(json_lib)
+    setup = File.join(SETUP_DIR, "setup.rb")
+    File.write(setup, File.read(setup).sub(/^\$LOAD_PATH << /) { "$LOAD_PATH << #{json_lib.inspect}\n$LOAD_PATH << " })
+  end
+end
+
+def versioned_path(name, kind)
+  versioned = File.join(DIR, "#{name}_#{JSON_MINOR}_#{kind}.txt")
+  JSON_MINOR && File.exist?(versioned) ? versioned : File.join(DIR, "#{name}_#{kind}.txt")
+end
+
 def run_interpreter(env, *argv)
   out = err = nil
   status = nil
@@ -67,6 +82,11 @@ failed = false
 summary = []
 
 names.each do |name|
+  if name == "json_add" && JSON_VERSION && JSON_VERSION.to_i >= 3
+    puts "== #{name}: not run, json #{JSON_VERSION} has no json/add"
+    summary << "N/A #{name}"
+    next
+  end
   test = File.join(DIR, "#{name}_test.rb")
   puts "=" * 72
   puts "== #{name}"
@@ -98,8 +118,8 @@ names.each do |name|
     puts diffs
   end
 
-  methods = read_tokens(File.join(DIR, "#{name}_methods.txt"))
-  unsupported = read_unsupported(File.join(DIR, "#{name}_unsupported.txt"))
+  methods = read_tokens(versioned_path(name, "methods"))
+  unsupported = read_unsupported(versioned_path(name, "unsupported"))
   covered = c_out.lines.grep(/\Aok /).map { |l| l.split(" ")[1] }.uniq
   stray = unsupported.keys - methods
   problems << "unsupported entries not in the method list: #{stray.join(' ')}" unless stray.empty?
