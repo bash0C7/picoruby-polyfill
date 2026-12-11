@@ -23,4 +23,9 @@ lists the files that picoruby-bundler and this gem put in front of PicoRuby's `$
 
 ## License
 
-MIT
+MIT (`LICENSE`), except for two files under the Mozilla Public License 2.0 (`LICENSE.MPL-2.0`):
+
+- `picoruby/lib/liboga.rb`, derived from the lexer of [oga](https://github.com/yorickpeterse/oga) 3.4
+- `picoruby/lib/libll.rb`, derived from the driver of [ruby-ll](https://github.com/yorickpeterse/ruby-ll) 2.1.4
+
+This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.

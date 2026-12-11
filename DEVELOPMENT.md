@@ -4,7 +4,7 @@ Where each kind of difference goes, how to trace a difference, and the checks to
 
 ## Layout
 
-This repository is the gem `picoruby-polyfill`. The gem ships `picoruby/lib`, as listed in `spec.files` of `picoruby-polyfill.gemspec`.
+This repository is the gem `picoruby-polyfill`. The gem ships `picoruby/lib`, the two license files and `README.md`, as listed in `spec.files` of `picoruby-polyfill.gemspec`.
 
 | Part | Runs on | In the gem | Role |
 | --- | --- | --- | --- |
