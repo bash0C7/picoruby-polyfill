@@ -4,7 +4,7 @@ Where each kind of difference goes, how to trace a difference, and the checks to
 
 ## Layout
 
-This repository is the gem `picoruby-polyfill`. The gem ships `picoruby/lib`, as listed in `spec.files` of `picoruby-polyfill.gemspec`.
+This repository is the gem `picoruby-polyfill`. The gem ships `picoruby/lib`, the two license files and `README.md`, as listed in `spec.files` of `picoruby-polyfill.gemspec`.
 
 | Part | Runs on | In the gem | Role |
 | --- | --- | --- | --- |
@@ -63,9 +63,12 @@ Values that vary by OS or machine are printed rather than written as expected va
 | --- | --- |
 | `tools/check_no_comments.rb <file>...` | Prints the comment lines in the given Ruby files and exits 1 if there are any |
 | `tools/gen_sha512_constants.rb` | Generates `picoruby/lib/digest/sha512_constants.rb` |
+| `tools/gen_ll_parser.rb <grammar.rll> <output.rb>` | Compiles a ruby-ll grammar with the ruby-ll 2.1.4 compiler and writes the parser without the comments the compiler emits. `test/polyfillability/libll_fixtures/sample_parser.rb` is made from `sample_parser.rll` |
 | `tools/rb_api.rb defs\|calls\|call-names\|gvars\|consts <file-or-dir>... [-- <name>...]` | Lists, with Prism, the methods a Ruby file defines, the calls it makes, the global variables it reads, writes and aliases, or the qualified constants it names, limited to the names after `--` (for `consts`, the names that start with one of them). A directory stands for every `.rb` file under it |
 | `tools/c_func.rb list\|func\|decls\|calls\|assign\|macro\|preproc <file> [<name>]` | Reads C source with tree-sitter: lists functions, prints one function, or lists declarations, calls, assignments, macros or preprocessor branches. `TREE_SITTER_C` names the grammar library |
 | `tools/api_gap.rb <cruby-api> <picoruby-api> <source>...` | For each method name in CRuby's API list that the sources call, prints whether PicoRuby's list has it too, CRuby's owners, and the number of calls with the first one |
+| `tools/gen_liboga.rb [<Lexer.java>]` | Writes `picoruby/lib/liboga.rb` from the Ragel tables and actions of the oga gem's `ext/java/org/liboga/xml/Lexer.java` |
+| `tools/liboga_corpus.rb c\|rb\|pico [<count>]` | Lexes a fixed corpus of XML and HTML fragments with oga's lexer as String, chunked Enumerator and IO input and prints the tokens. `c` uses the gem's C extension, `rb` uses `picoruby/lib/liboga.rb` on CRuby, `pico` uses the `PICO_SETUP` load path on PicoRuby. The outputs of the three modes are equal |
 | `tools/native_gems.rb <app>...` | Lists the gems in each app's `Gemfile.lock` that have C extensions or a platform |
 | `tools/sqlite3_api_dump.rb` | Prints the API of the sqlite3 gem's `Database`, `Statement` and `ResultSet` |
 | `tools/sqlite_virtual_tables.rb <config.json>` | Opens each database the JSON config names with the `sqlite3` command in read-only mode and counts its virtual tables by module |

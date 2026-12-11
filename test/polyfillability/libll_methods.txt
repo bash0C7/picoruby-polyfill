@@ -1,0 +1,6 @@
+LL::Driver.new
+LL::Driver#parse
+LL::DriverConfig#terminals_native=
+LL::DriverConfig#rules_native=
+LL::DriverConfig#table_native=
+LL::DriverConfig#actions_native=

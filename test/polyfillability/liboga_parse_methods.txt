@@ -1,0 +1,7 @@
+LL::ParserError
+Oga::XML::PullParser#parse
+Oga::XML::SaxParser#parse
+Oga.parse_html
+Oga.parse_xml
+Oga.sax_parse_html
+Oga.sax_parse_xml
