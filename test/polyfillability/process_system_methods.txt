@@ -27,3 +27,5 @@ Open3.capture3_stdout_and_stderr_beyond_pipe_capacity
 Process.getpgrp
 Process.getpgid
 Process.setpgid
+Kernel#fork
+Process.fork

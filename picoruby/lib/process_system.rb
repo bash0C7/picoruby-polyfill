@@ -189,6 +189,13 @@ end
 class IO
   class << self
     alias __popen_command_string popen
+    alias __popen_without_tick _popen
+
+    def _popen(*args, **opts)
+      io = __popen_without_tick(*args, **opts)
+      PosixNative.resume_tick if io.nil?
+      io
+    end
 
     def popen(*args, **opts, &block)
       env = args.first.is_a?(Hash) ? args.shift : {}
@@ -199,10 +206,10 @@ class IO
         env = env.merge(command.shift) if command.first.is_a?(Hash)
         PicorubyPolyfillProcess.check(command.first) if String === command.first
         command = command.map { |arg| __system_quote(arg) }.join(" ")
-      else
+      elsif command != "-"
         PicorubyPolyfillProcess.check_string(command) if String === command
       end
-      prefix = PicorubyPolyfillProcess.env_prefix(env)
+      prefix = command == "-" ? "" : PicorubyPolyfillProcess.env_prefix(env)
       args[0] = PicorubyPolyfillOpenFlags.to_mruby(args[0]) unless args.empty?
       unless block
         io = __popen_command_string(prefix + command, *args, **opts)
@@ -243,7 +250,21 @@ module Process
     def exec(*args)
       env = args.first.is_a?(Hash) ? args.shift : {}
       env.each { |name, value| value.nil? ? ENV.delete(name) : ENV[name] = value }
-      __exec_without_env(*args)
+      PosixNative.stop_tick
+      begin
+        __exec_without_env(*args)
+      rescue Exception
+        PosixNative.resume_tick
+        raise
+      end
+    end
+
+    alias __fork_without_tick __fork
+
+    def __fork
+      pid = __fork_without_tick
+      PosixNative.resume_tick if pid == 0
+      pid
     end
 
     def wait(pid = -1, flags = 0)

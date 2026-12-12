@@ -48,6 +48,9 @@ end
 check("Kernel#system is private", false) { Object.new.respond_to?(:system) }
 
 check("IO.popen with a command string", "a b\n") { IO.popen("echo 'a b'") { |io| io.read } }
+check("IO.popen of \"-\" forks a child that writes to the parent", "child\n") do
+  IO.popen("-") { |io| io ? io.read : puts("child") }
+end
 check("IO.popen with an array", "a b\n") { IO.popen(["echo", "a b"]) { |io| io.read } }
 check("IO.popen with a quote in an array element", "it's") { IO.popen(["printf", "%s", "it's"]) { |io| io.read } }
 check("IO.popen with a shell character in an array element", "$HOME;x") { IO.popen(["printf", "%s", "$HOME;x"]) { |io| io.read } }
@@ -377,6 +380,30 @@ check("Process.exec with an environment and an argument list", "q\n") do
   text = File.read(probe_exec_file)
   File.delete(probe_exec_file)
   text
+end
+check("Process.exec runs a program for longer than the scheduler tick", 5) do
+  pid = fork { Process.exec("sh", "-c", "sleep 0.1; exit 5") }
+  Process.wait(pid)
+  $?.exitstatus
+end
+check("Process.fork child returns from sleep", 7) do
+  pid = Process.fork do
+    sleep 0.05
+    exit!(7)
+  end
+  Process.wait(pid)
+  $?.exitstatus
+end
+check("Kernel#fork child returns from sleep", 8) do
+  pid = fork do
+    sleep 0.05
+    exit!(8)
+  end
+  Process.wait(pid)
+  $?.exitstatus
+end
+check("IO.popen of \"-\" child returns from sleep", "woke\n") do
+  IO.popen("-") { |io| io ? io.read : (sleep 0.05; puts "woke") }
 end
 
 check("Open3.capture2", ["hi\n", 0, true]) do
