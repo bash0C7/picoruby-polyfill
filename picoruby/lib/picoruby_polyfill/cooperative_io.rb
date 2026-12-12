@@ -14,19 +14,42 @@ module PicorubyPolyfillCoio
     plain
   end
 
+  def self.nonblock?(io)
+    value = io.instance_variable_get(:@__coio_nonblock)
+    return value unless value.nil?
+    value = begin
+      PosixNative.fcntl(io.fileno, PosixNative::F_GETFL, 0) & PosixNative::OPEN_FLAGS[:NONBLOCK][0] != 0
+    rescue IOError
+      return false
+    end
+    io.instance_variable_set(:@__coio_nonblock, value)
+  end
+
+  def self.set_nonblock(io, value)
+    flag = PosixNative::OPEN_FLAGS[:NONBLOCK][0]
+    flags = PosixNative.fcntl(io.fileno, PosixNative::F_GETFL, 0)
+    wanted = value ? flags | flag : flags & ~flag
+    PosixNative.fcntl(io.fileno, PosixNative::F_SETFL, wanted) if wanted != flags
+    io.instance_variable_set(:@__coio_nonblock, value ? true : false)
+    value
+  end
+
   def self.active?(io)
-    Thread.__multi? && !plain?(io)
+    (Thread.__multi? || nonblock?(io)) && !plain?(io)
   end
 
   def self.wait_readable(io)
     io.__ungetbyte_native(nil)
+    return if PosixNative.read_pending(io) > 0
     return if IO.select([io], nil, nil, 0)
+    return IO.select([io]) unless Thread.__multi?
     Task.pass
     sleep 0.001 until IO.select([io], nil, nil, 0)
   end
 
   def self.wait_writable(io)
     return if IO.select(nil, [io], nil, 0)
+    return IO.select(nil, [io]) unless Thread.__multi?
     Task.pass
     sleep 0.001 until IO.select(nil, [io], nil, 0)
   end
@@ -145,7 +168,9 @@ class IO
 
   def syswrite(text)
     return __coio_syswrite(text) unless PicorubyPolyfillCoio.active?(self)
-    write(text)
+    return write(text) unless PicorubyPolyfillCoio.nonblock?(self)
+    PicorubyPolyfillCoio.wait_writable(self)
+    __coio_syswrite(text)
   end
 
   def puts(*args)
@@ -173,6 +198,18 @@ class IO
 
   class << self
     alias __coio_select select
+    alias __coio_pipe pipe
+
+    def pipe(*args, **opts)
+      pair = __coio_pipe(*args, **opts)
+      pair.each { |io| PicorubyPolyfillCoio.set_nonblock(io, true) }
+      return pair unless block_given?
+      begin
+        yield pair
+      ensure
+        pair.each { |io| io.close unless io.closed? }
+      end
+    end
 
     def select(read, write = nil, error = nil, timeout = nil)
       return __coio_select(read, write, error, timeout) if timeout == 0 || !Thread.__multi?
@@ -183,6 +220,101 @@ class IO
         sleep 0.001
       end
       ready
+    end
+  end
+end
+
+module PicorubyPolyfillCoio
+  def self.wait_for(io, writable)
+    return if io.instance_variable_get(:@__coio_nowait) || !active?(io)
+    writable ? wait_writable(io) : wait_readable(io)
+  end
+end
+
+class BasicSocket
+  alias __coio_socket_initialize initialize
+  alias __coio_setnonblock _setnonblock
+  alias __coio_recv recv
+  alias __coio_recvfrom _recvfrom
+  alias __coio_send send
+
+  def initialize(*args)
+    __coio_socket_initialize(*args)
+    PicorubyPolyfillCoio.set_nonblock(self, true) unless @__coio_connecting
+  end
+
+  def _setnonblock(value)
+    @__coio_nowait = value ? true : nil
+    __coio_setnonblock(value ? true : PicorubyPolyfillCoio.nonblock?(self))
+  end
+
+  def recv(*args)
+    PicorubyPolyfillCoio.wait_for(self, false)
+    __coio_recv(*args)
+  end
+
+  def _recvfrom(*args)
+    PicorubyPolyfillCoio.wait_for(self, false)
+    __coio_recvfrom(*args)
+  end
+
+  def send(*args)
+    PicorubyPolyfillCoio.wait_for(self, true)
+    __coio_send(*args)
+  end
+
+  class << self
+    alias __coio_for_fd for_fd
+
+    def for_fd(*args)
+      socket = __coio_for_fd(*args)
+      PicorubyPolyfillCoio.set_nonblock(socket, true)
+      socket
+    end
+  end
+end
+
+[TCPServer, UNIXServer, Socket].each do |klass|
+  klass.class_eval do
+    alias_method :__coio_sysaccept, :sysaccept
+
+    def sysaccept
+      PicorubyPolyfillCoio.wait_for(self, false)
+      __coio_sysaccept
+    end
+  end
+end
+
+class Socket
+  alias __coio_connect connect
+
+  def connect(sockaddr)
+    __coio_connect(sockaddr)
+  rescue Errno::EINPROGRESS, Errno::EAGAIN
+    raise if @__coio_nowait
+    PicorubyPolyfillCoio.wait_writable(self)
+    begin
+      __coio_connect(sockaddr)
+    rescue Errno::EISCONN
+      0
+    end
+  end
+end
+
+class UNIXSocket
+  alias __coio_unix_initialize initialize
+
+  def initialize(path, &block)
+    return __coio_unix_initialize(path, &block) if UNIXServer === self
+    @__coio_connecting = true
+    __coio_unix_initialize(path)
+    @__coio_connecting = nil
+    PicorubyPolyfillCoio.set_nonblock(self, true)
+    return unless block
+    begin
+      yield self
+    ensure
+      close unless closed?
     end
   end
 end

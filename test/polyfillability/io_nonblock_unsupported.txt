@@ -1,1 +1,0 @@
-IO.pipe(nonblocking descriptors): CRuby opens both ends of IO.pipe with O_NONBLOCK and waits inside its reads when the descriptor answers EAGAIN, so IO#nonblock? of a new pipe is true; mruby-io raises on EAGAIN (io_fill_buf_comp in src/io.c calls mrb_sys_fail when read fails), so the polyfill leaves PicoRuby's pipes blocking and IO#nonblock? of a new pipe is false

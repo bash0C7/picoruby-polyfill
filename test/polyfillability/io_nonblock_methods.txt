@@ -2,4 +2,15 @@ io/nonblock
 IO#nonblock?
 IO#nonblock=
 IO#nonblock
-IO.pipe(nonblocking descriptors)
+IO.pipe
+IO.popen
+IO#read
+IO#gets
+IO#syswrite
+Process.spawn
+TCPServer.new
+TCPSocket.new
+TCPServer#accept
+BasicSocket#recv
+BasicSocket#recv_nonblock
+UNIXSocket.pair

@@ -89,6 +89,7 @@ module PicorubyPolyfillProcess
       file.fileno
     else
       raise ArgumentError, "unsupported spawn redirect: #{value.inspect}" unless value.respond_to?(:fileno)
+      PicorubyPolyfillCoio.set_nonblock(value, false) if IO === value
       value.fileno
     end
   end
@@ -203,7 +204,15 @@ class IO
       end
       prefix = PicorubyPolyfillProcess.env_prefix(env)
       args[0] = PicorubyPolyfillOpenFlags.to_mruby(args[0]) unless args.empty?
-      __popen_command_string(prefix + command, *args, **opts, &block)
+      unless block
+        io = __popen_command_string(prefix + command, *args, **opts)
+        PicorubyPolyfillCoio.set_nonblock(io, true) if io
+        return io
+      end
+      __popen_command_string(prefix + command, *args, **opts) do |io|
+        PicorubyPolyfillCoio.set_nonblock(io, true) if io
+        block.call(io)
+      end
     end
   end
 end
