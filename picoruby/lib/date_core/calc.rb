@@ -701,6 +701,7 @@ class Date
           hour = s[0, k].to_i
           min = s[k, 2].to_i if l >= 3
           sec = s[k + 2, 2].to_i if l >= 5
+          return nil if hour > 23 || min > 59 || sec > 59
         end
         sec += min * 60 + hour * 3600
         sec = -sec if sign

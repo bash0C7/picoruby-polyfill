@@ -684,7 +684,7 @@ class Date
 
   def cmp_int(other)
     r = self <=> other
-    raise TypeError, "no implicit conversion from nil to integer" if r.nil?
+    raise ArgumentError, "comparison of #{self.class} with #{other.nil? || other == true || other == false || other.is_a?(Integer) || other.is_a?(Float) || other.is_a?(Symbol) ? other.inspect : other.class} failed" if r.nil?
     r
   end
   private :cmp_int
