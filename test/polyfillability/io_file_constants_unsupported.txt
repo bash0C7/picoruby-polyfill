@@ -1,2 +1,2 @@
-IO::Buffer: mruby-io defines no IO::Buffer class (mrb_init_io in src/io.c), so the class and its memory-mapped buffer API do not exist on PicoRuby (issue to be filed)
-File::Buffer: mruby-io defines no IO::Buffer class (mrb_init_io in src/io.c), so the class and its memory-mapped buffer API do not exist on PicoRuby (issue to be filed)
+IO::Buffer: mruby-io defines no IO::Buffer class (mrb_init_io in src/io.c), so the class and its memory-mapped buffer API do not exist on PicoRuby (#25)
+File::Buffer: mruby-io defines no IO::Buffer class (mrb_init_io in src/io.c), so the class and its memory-mapped buffer API do not exist on PicoRuby (#25)
