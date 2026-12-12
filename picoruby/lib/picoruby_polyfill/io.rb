@@ -199,56 +199,7 @@ class IO
   alias __gets_native gets
   alias __initialize_native initialize
   alias __rewind_native rewind
-  alias __getc_native getc
-  alias __getbyte_native getbyte
-  alias __readchar_native readchar
-  alias __readbyte_native readbyte
-  alias __read_native read
-  alias __eof_native eof?
-  alias __ungetc_native ungetc
   alias __ungetbyte_native ungetbyte
-
-  def getc
-    @__buffered = true
-    __getc_native
-  end
-
-  def getbyte
-    @__buffered = true
-    __getbyte_native
-  end
-
-  def readchar
-    @__buffered = true
-    __readchar_native
-  end
-
-  def readbyte
-    @__buffered = true
-    __readbyte_native
-  end
-
-  def read(*args)
-    @__buffered = true
-    __read_native(*args)
-  end
-
-  def eof?
-    @__buffered = true
-    __eof_native
-  end
-
-  alias eof eof?
-
-  def ungetc(character)
-    @__buffered = true
-    __ungetc_native(character)
-  end
-
-  def ungetbyte(byte)
-    @__buffered = true
-    __ungetbyte_native(byte)
-  end
 
   def initialize(fd, *rest, **options)
     __initialize_native(fd, *rest, **options)
@@ -263,7 +214,6 @@ class IO
   end
 
   def gets(*args, chomp: false)
-    @__buffered = true
     $_ = PicorubyPolyfillLines.read(self, args, chomp)
   end
 
@@ -275,7 +225,6 @@ class IO
 
   def readlines(*args, chomp: false)
     PicorubyPolyfillLines.check_limit(args, "readlines")
-    @__buffered = true
     lines = []
     while (line = PicorubyPolyfillLines.read(self, args, chomp))
       lines << line
@@ -286,7 +235,6 @@ class IO
   def each_line(*args, chomp: false)
     return enum_for(:each_line, *args, chomp: chomp) unless block_given?
     PicorubyPolyfillLines.check_limit(args, "each_line")
-    @__buffered = true
     while (line = PicorubyPolyfillLines.read(self, args, chomp))
       yield line
     end
@@ -325,11 +273,11 @@ class IO
       buffer.replace("")
     end
     return buffer || "" if length == 0
-    data = if respond_to?(:path) && path && File.file?(path)
+    pending = PosixNative.read_pending(self)
+    data = if pending > 0
+      read([length, pending].min)
+    elsif respond_to?(:path) && path && File.file?(path)
       read(length)
-    elsif @__buffered
-      first = getbyte
-      first.nil? ? nil : first.chr
     else
       begin
         sysread(length)
@@ -375,12 +323,6 @@ class IO
 
   def to_io
     self
-  end
-
-  def stat
-    raise IOError, "closed stream" if closed?
-    directory = File.exist?("/dev/fd") ? "/dev/fd" : "/proc/self/fd"
-    File.stat("#{directory}/#{fileno}")
   end
 
   def self.foreach(path, *args, chomp: false, **options, &block)

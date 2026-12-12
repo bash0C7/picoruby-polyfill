@@ -10,10 +10,10 @@ require "picoruby_polyfill/stdlib_on_builtin"
 require "picoruby_polyfill/exceptions"
 require "picoruby_polyfill/errno"
 require "picoruby_polyfill/errno_context"
-require "picoruby_polyfill/file_stat"
+require "picoruby_polyfill/file_stat" if defined?(PosixNative)
 require "picoruby_polyfill/file_ops"
 require "picoruby_polyfill/io"
-require "picoruby_polyfill/io_constants"
+require "picoruby_polyfill/io_constants" if defined?(PosixNative)
 require "picoruby_polyfill/argf"
 require "picoruby_polyfill/raise"
 require "picoruby_polyfill/backtrace"

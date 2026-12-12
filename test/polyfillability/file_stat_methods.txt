@@ -48,4 +48,4 @@ File::Stat#mode
 File::Stat#uid
 File::Stat#gid
 File::Stat#inspect
-File.lstat(symlink permissions and times)
+File.lstat_of_a_symlink

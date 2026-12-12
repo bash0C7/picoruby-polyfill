@@ -74,9 +74,10 @@ File::Constants::SHARE_DELETE
 IO::BINARY
 File::BINARY
 File::Constants::BINARY
-END_GRID
-
-OTHER_VALUE = <<END_GRID
+IO::SEEK_DATA
+File::SEEK_DATA
+IO::SEEK_HOLE
+File::SEEK_HOLE
 IO::CREAT
 File::CREAT
 File::Constants::CREAT
@@ -114,16 +115,10 @@ SAME_VALUE.lines.each do |line|
   end
 end
 
-OTHER_VALUE.lines.each do |line|
-  token = line.chomp
-  begin
-    value = lookup(token)
-    puts "ok reach #{token} #{value.class}"
-  rescue Exception => e
-    puts "NG reach #{token}: raised #{e.class}: #{e.message}"
-    $check_failures += 1
-  end
+observe("File::Constants of the open flags only some platforms have") do
+  %w[DIRECT NOATIME RSYNC TMPFILE].select { |name| File::Constants.const_defined?(name) }.map { |name| [name, File::Constants.const_get(name)] }
 end
+check("File::Stat is a class", true) { Class === File::Stat }
 
 check("IO::RDWR by constant syntax", 2) { IO::RDWR }
 check("IO::SEEK_END by constant syntax", 2) { IO::SEEK_END }
@@ -237,5 +232,70 @@ check("IO#pos= returns the position", [4, 4]) { with_file(path) { |f| [f.send(:p
 check("IO#pos= seeks", "456789") { with_file(path) { |f| f.pos = 4; f.read } }
 check("IO#rewind returns 0", [0, 0]) { with_file(path) { |f| f.read(3); [f.rewind, f.pos] } }
 File.delete(path)
+
+check("File.new with WRONLY | CREAT creates the file", true) do
+  File.new(path, File::WRONLY | File::CREAT).close
+  File.exist?(path)
+end
+check("File.new with WRONLY | TRUNC truncates", 1) do
+  File.write(path, "abc\n")
+  f = File.new(path, File::WRONLY | File::TRUNC)
+  f.write("z")
+  f.close
+  File.size(path)
+end
+check("IO.sysopen with CREAT | EXCL on an existing file", Errno::EEXIST) do
+  begin
+    IO.sysopen(path, File::WRONLY | File::CREAT | File::EXCL)
+  rescue SystemCallError => e
+    e.class
+  end
+end
+check("File.open with mode: CREAT | TRUNC", "q") do
+  File.open(path, mode: File::WRONLY | File::CREAT | File::TRUNC) { |f| f.write("q") }
+  File.read(path)
+end
+check("File.open with NOFOLLOW on a symlink", Errno::ELOOP) do
+  link = path + ".link"
+  File.delete(link) if File.symlink?(link)
+  File.symlink(path, link)
+  begin
+    File.open(link, File::RDONLY | File::NOFOLLOW) { :opened }
+  rescue SystemCallError => e
+    e.class
+  ensure
+    File.delete(link)
+  end
+end
+check("IO.popen with an integer mode", "hi") { IO.popen("cat", File::RDWR) { |io| io.write("hi"); io.close_write; io.read } }
+check("File.new with WRONLY | APPEND appends", "qd") do
+  f = File.new(path, File::WRONLY | File::APPEND)
+  f.write("d")
+  f.close
+  File.read(path)
+end
+File.delete(path)
+
+def sparse(path)
+  File.delete(path) if File.exist?(path)
+  f = File.new(path, File::RDWR | File::CREAT)
+  f.write("a")
+  f.seek(1048576)
+  f.write("b")
+  f.flush
+  yield f
+ensure
+  f.close
+  File.delete(path)
+end
+
+observe("IO#seek:DATA with IO::SEEK_DATA") { sparse(path) { |f| [f.seek(0, IO::SEEK_DATA), f.pos] } }
+observe("IO#seek:DATA with :DATA") { sparse(path) { |f| [f.seek(0, :DATA), f.pos, f.read(1)] } }
+observe("IO#seek:DATA beyond the data") { sparse(path) { |f| f.seek(2_000_000, :DATA) } }
+observe("IO#seek:DATA with sysseek") { sparse(path) { |f| f.sysseek(1, :DATA) } }
+observe("IO#seek:HOLE with IO::SEEK_HOLE") { sparse(path) { |f| [f.seek(0, IO::SEEK_HOLE), f.pos] } }
+observe("IO#seek:HOLE with :HOLE") { sparse(path) { |f| [f.seek(0, :HOLE), f.pos] } }
+observe("IO#seek:HOLE with sysseek") { sparse(path) { |f| f.sysseek(0, :HOLE) } }
+observe("IO#seek:HOLE on a closed stream") { sparse(path) { |f| g = File.new(path); g.close; g.seek(0, :HOLE) } }
 
 check_finish

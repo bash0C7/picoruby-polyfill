@@ -27,6 +27,9 @@ class IO
       timeout = args[1]
     end
     __wait_open
+    if (events & READABLE) != 0 && PosixNative.read_pending(self) > 0
+      return return_io ? true : READABLE
+    end
     mask = __wait_for(events, timeout)
     return nil unless mask
     return_io ? self : mask
@@ -34,6 +37,7 @@ class IO
 
   def wait_readable(*args)
     __wait_readable
+    return true if PosixNative.read_pending(self) > 0
     __wait_arity(args)
     __wait_for(READABLE, args[0]) ? self : nil
   end
@@ -46,6 +50,7 @@ class IO
 
   def wait_priority(*args)
     __wait_readable
+    return true if PosixNative.read_pending(self) > 0
     __wait_arity(args)
     __wait_for(PRIORITY, args[0]) ? self : nil
   end

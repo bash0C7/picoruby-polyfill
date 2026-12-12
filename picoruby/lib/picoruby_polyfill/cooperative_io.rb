@@ -21,7 +21,6 @@ module PicorubyPolyfillCoio
   def self.wait_readable(io)
     io.__ungetbyte_native(nil)
     return if IO.select([io], nil, nil, 0)
-    io.instance_variable_set(:@__buffered, false)
     Task.pass
     sleep 0.001 until IO.select([io], nil, nil, 0)
   end
@@ -34,9 +33,9 @@ module PicorubyPolyfillCoio
 
   def self.chunk(io, max)
     wait_readable(io)
-    if io.instance_variable_get(:@__buffered)
-      byte = io.__coio_getbyte
-      byte && byte.chr
+    pending = PosixNative.read_pending(io)
+    if pending > 0
+      io.__coio_read([max, pending].min)
     else
       begin
         io.__coio_sysread(max)

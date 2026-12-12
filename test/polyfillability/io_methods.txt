@@ -23,5 +23,5 @@ File.foreach
 File.readlines
 IO.copy_stream
 File.copy_stream
-IO#stat(unlinked file)
-IO#readpartial(after buffered reads)
+IO#stat_of_an_unlinked_file
+IO#readpartial_after_buffered_reads

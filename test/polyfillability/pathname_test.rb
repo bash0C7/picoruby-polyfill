@@ -290,6 +290,13 @@ begin
   check("Pathname#readlink", "f.txt") { lnk.readlink.to_s }
   check("Pathname#readlink class", Pathname) { lnk.readlink.class }
   check("Pathname#ftype link", "link") { lnk.ftype }
+  check("Pathname#stat follows the link", [File::Stat, "file", File.size(f.to_s)]) { stat = lnk.stat; [stat.class, stat.ftype, stat.size] }
+  check_raises("Pathname#stat missing", Errno::ENOENT) { (d + "nope").stat }
+  check("Pathname#lstat of the link", [File::Stat, "link", true]) { stat = lnk.lstat; [stat.class, stat.ftype, stat.symlink?] }
+  check("Pathname#lstat of a file", "file") { f.lstat.ftype }
+  check("Pathname#mountpoint? of the root", true) { Pathname.new("/").mountpoint? }
+  check("Pathname#mountpoint? of a directory", false) { d.mountpoint? }
+  check("Pathname#mountpoint? missing", false) { (d + "nope").mountpoint? }
   check("Pathname#realpath", File.realpath(f.to_s)) { lnk.realpath.to_s }
   check("Pathname#realpath class", Pathname) { f.realpath.class }
   check_raises("Pathname#realpath missing", Errno::ENOENT) { (d + "nope").realpath }

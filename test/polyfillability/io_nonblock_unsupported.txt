@@ -1,3 +1,1 @@
-IO#nonblock?: mruby-io (src/io.c) applies O_NONBLOCK only when opening a file and exposes no F_GETFL to Ruby, so the flag of an open descriptor cannot be read (#17)
-IO#nonblock=: mruby-io (src/io.c) passes only F_GETFD and F_SETFD to mrb_hal_io_fcntl and exposes no F_SETFL to Ruby, so the flag of an open descriptor cannot be set (#17)
-IO#nonblock: needs IO#nonblock? and IO#nonblock=, which mruby-io does not provide (#17)
+IO.pipe(nonblocking descriptors): CRuby opens both ends of IO.pipe with O_NONBLOCK and waits inside its reads when the descriptor answers EAGAIN, so IO#nonblock? of a new pipe is true; mruby-io raises on EAGAIN (io_fill_buf_comp in src/io.c calls mrb_sys_fail when read fails), so the polyfill leaves PicoRuby's pipes blocking and IO#nonblock? of a new pipe is false

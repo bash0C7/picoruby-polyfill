@@ -24,3 +24,6 @@ Process.spawn_option_redirect_above_2
 Process.spawn_option_close
 Open3.capture2_stdin_data_beyond_pipe_capacity
 Open3.capture3_stdout_and_stderr_beyond_pipe_capacity
+Process.getpgrp
+Process.getpgid
+Process.setpgid

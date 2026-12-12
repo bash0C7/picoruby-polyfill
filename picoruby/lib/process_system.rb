@@ -55,11 +55,12 @@ module PicorubyPolyfillProcess
     args.map { |arg| __system_quote(Array === arg ? arg[0] : arg) }.join(" ")
   end
 
-  @children = {}
-
-  def self.reap(pid)
-    io = @children.delete(pid)
-    io.close if io
+  def self.pgroup(value)
+    return nil if value.nil? || value == false
+    return 0 if value == true
+    raise TypeError, "no implicit conversion of #{value.class} into Integer" unless Integer === value
+    raise ArgumentError, "negative process group ID : #{value}" if value < 0
+    value
   end
 
   def self.stream_index(key)
@@ -96,7 +97,7 @@ module PicorubyPolyfillProcess
     fds = [0, 1, 2]
     children = []
     options.each do |key, value|
-      next if key == :chdir
+      next if key == :chdir || key == :pgroup
       raise ArgumentError, "unsupported spawn option: #{key.inspect}" if key.is_a?(Symbol) && ![:in, :out, :err].include?(key)
       (Array === key ? key : [key]).each do |one|
         stream = stream_index(one)
@@ -125,6 +126,7 @@ module PicorubyPolyfillProcess
     end
     directory = options[:chdir]
     raise Errno::ENOENT, directory.to_s if directory && !File.directory?(directory)
+    group = pgroup(options[:pgroup])
     opened = []
     begin
       fds = redirects(options, opened)
@@ -134,12 +136,10 @@ module PicorubyPolyfillProcess
       shell += env_prefix(env)
       shell += "cd #{__system_quote(directory)} || exit 1; " if directory
       shell += "exec " if !string || plain_string?(command)
-      io = IO._popen(shell + command, "r", in: fds[0], out: fds[1], err: fds[2])
+      PosixNative.spawn(shell + command, fds[0], fds[1], fds[2], group)
     ensure
       opened.each(&:close)
     end
-    @children[io.pid] = io
-    io.pid
   end
 end
 
@@ -202,6 +202,7 @@ class IO
         PicorubyPolyfillProcess.check_string(command) if String === command
       end
       prefix = PicorubyPolyfillProcess.env_prefix(env)
+      args[0] = PicorubyPolyfillOpenFlags.to_mruby(args[0]) unless args.empty?
       __popen_command_string(prefix + command, *args, **opts, &block)
     end
   end
@@ -229,8 +230,6 @@ module Process
 
   class << self
     alias __exec_without_env exec
-    alias __waitpid_without_reap waitpid
-    alias __waitpid2_without_reap waitpid2
 
     def exec(*args)
       env = args.first.is_a?(Hash) ? args.shift : {}
@@ -238,20 +237,8 @@ module Process
       __exec_without_env(*args)
     end
 
-    def waitpid(pid = -1, flags = 0)
-      result = __waitpid_without_reap(pid, flags)
-      PicorubyPolyfillProcess.reap(result)
-      result
-    end
-
     def wait(pid = -1, flags = 0)
       waitpid(pid, flags)
-    end
-
-    def waitpid2(pid = -1, flags = 0)
-      result = __waitpid2_without_reap(pid, flags)
-      PicorubyPolyfillProcess.reap(result[0]) if result
-      result
     end
 
     def wait2(pid = -1, flags = 0)
@@ -260,6 +247,18 @@ module Process
 
     def spawn(*args)
       PicorubyPolyfillProcess.spawn(*args)
+    end
+
+    def setpgid(pid, pgid)
+      PosixNative.setpgid(pid, pgid)
+    end
+
+    def getpgid(pid)
+      PosixNative.getpgid(pid)
+    end
+
+    def getpgrp
+      PosixNative.getpgrp
     end
 
     def detach(pid)

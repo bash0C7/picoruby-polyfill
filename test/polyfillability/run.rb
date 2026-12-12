@@ -8,10 +8,20 @@ TIMEOUT = (ENV["RUN_TIMEOUT"] || "120").to_i
 NOFILE = [256, Process.getrlimit(:NOFILE)[1]]
 NAMES = %w[require_relative ruby2_keywords const_source_location conversion yaml encoding concurrent_engine nokogiri process_system thread cooperative_io monitor stringio strscan pathname digest openssl etc date bigdecimal bigdecimal_math zlib syslog time time_kernel exceptions io_file_constants private_initialize io_wait io_nonblock ruby_constants raise objspace object_space env enumerable errno file_stat argf io file_ops enumerator messages errno_context backtrace exit string_compare ractor sqlite3 json json_common json_add time_core unicode_normalize regexp libll liboga liboga_parse liboga_query liboga_ast prism ripper]
 
+POSIX_NATIVE = ["PosixNative", "needs a PicoRuby built with picoruby-bundler's examples/build_config/host-bundler.rb, which defines PosixNative"]
+
 REQUIRED_CONSTANTS = {
   "prism" => ["PrismNative", "needs a PicoRuby built with picoruby-bundler's examples/build_config/host-bundler.rb, which defines PrismNative"],
   "ripper" => ["PrismNative", "needs a PicoRuby built with picoruby-bundler's examples/build_config/host-bundler.rb, which defines PrismNative"],
-  "regexp" => ["Regexp::STEP_LIMIT", "needs a PicoRuby built with picoruby-bundler's examples/build_config/host-bundler.rb, whose Regexp is mruby-regexp, which defines Regexp::STEP_LIMIT"]
+  "regexp" => ["Regexp::STEP_LIMIT", "needs a PicoRuby built with picoruby-bundler's examples/build_config/host-bundler.rb, whose Regexp is mruby-regexp, which defines Regexp::STEP_LIMIT"],
+  "io_file_constants" => POSIX_NATIVE,
+  "file_stat" => POSIX_NATIVE,
+  "io" => POSIX_NATIVE,
+  "io_wait" => POSIX_NATIVE,
+  "io_nonblock" => POSIX_NATIVE,
+  "pathname" => POSIX_NATIVE,
+  "process_system" => POSIX_NATIVE,
+  "cooperative_io" => POSIX_NATIVE
 }
 
 SETUP_DIR = File.join(ROOT, "test/generated/polyfillability")

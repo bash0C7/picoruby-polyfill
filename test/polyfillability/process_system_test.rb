@@ -249,6 +249,58 @@ check_raises("Kernel#spawn with a missing command", Errno::ENOENT, "No such file
 check_raises("Kernel#spawn with a missing command and arguments", Errno::ENOENT, "No such file or directory - nonesuch_for_the_probe") { spawn("nonesuch_for_the_probe", "a") }
 check_raises("Kernel#spawn with an unknown option", ArgumentError) { spawn("true", nonesuch_for_the_probe: 1) }
 check("Kernel#spawn is private", false) { Object.new.respond_to?(:spawn) }
+
+def in_group(**options)
+  pid = spawn("sleep", "5", **options)
+  begin
+    yield pid
+  ensure
+    begin
+      Process.kill("KILL", pid)
+      Process.waitpid(pid)
+    rescue SystemCallError
+    end
+  end
+end
+
+check("Process.spawn_option_pgroup true makes the child a group leader", true) { in_group(pgroup: true) { |pid| Process.getpgid(pid) == pid } }
+check("Process.spawn_option_pgroup 0 makes the child a group leader", true) { in_group(pgroup: 0) { |pid| Process.getpgid(pid) == pid } }
+check("Process.spawn_option_pgroup false keeps the parent's group", true) { in_group(pgroup: false) { |pid| Process.getpgid(pid) == Process.getpgrp } }
+check("Process.spawn_option_pgroup nil keeps the parent's group", true) { in_group(pgroup: nil) { |pid| Process.getpgid(pid) == Process.getpgrp } }
+check("Process.spawn_option_pgroup joins a given group", true) do
+  in_group(pgroup: true) { |leader| in_group(pgroup: leader) { |pid| Process.getpgid(pid) == leader } }
+end
+check("Process.spawn_option_pgroup lets kill reach the group", 15) do
+  pid = spawn("sleep", "5", pgroup: true)
+  Process.kill("TERM", -pid)
+  Process.waitpid2(pid)[1].termsig
+end
+check("Process.spawn_option_pgroup keeps the redirects", "hi\n") do
+  reader, writer = IO.pipe
+  pid = spawn("echo hi", out: writer, pgroup: true)
+  writer.close
+  Process.wait(pid)
+  result = reader.read
+  reader.close
+  result
+end
+check_raises("Process.spawn_option_pgroup negative", ArgumentError, "negative process group ID : -1") { spawn("true", pgroup: -1) }
+check_raises("Process.spawn_option_pgroup Symbol", TypeError, "no implicit conversion of Symbol into Integer") { spawn("true", pgroup: :x) }
+check_raises("Process.spawn_option_pgroup missing group", Errno::EPERM, "Operation not permitted - setpgid") { spawn("sleep", "5", pgroup: 999_999) }
+check_raises("Process.spawn_option_pgroup new_pgroup is not an option here", ArgumentError) { spawn("true", new_pgroup: true) }
+check("Open3.popen3 with pgroup", true) do
+  require "open3"
+  Open3.popen3("sleep", "5", pgroup: true) do |stdin, stdout, stderr, thread|
+    leader = Process.getpgid(thread.pid) == thread.pid
+    Process.kill("KILL", thread.pid)
+    thread.value
+    leader
+  end
+end
+check("Process.getpgrp", true) { Process.getpgrp == Process.getpgid(0) }
+check_raises("Process.getpgid of a missing process", Errno::ESRCH, "No such process") { Process.getpgid(999_999) }
+check("Process.setpgid of the current group", 0) { Process.setpgid(0, Process.getpgrp) }
+check_raises("Process.setpgid of a missing process", Errno::ESRCH, "No such process") { Process.setpgid(999_999, 0) }
 check("Process.spawn with an argument list", ["a b\n", 0]) do
   reader, writer = IO.pipe
   pid = Process.spawn("echo", "a b", out: writer)

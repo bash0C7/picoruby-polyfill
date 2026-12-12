@@ -162,4 +162,31 @@ check("IO#wait_readable on a child process pipe", true) do
   IO.popen("echo hi") { |io| io.wait_readable(10).equal?(io) }
 end
 
+def buffered_pipe
+  reader, writer = IO.pipe
+  writer.write("abc")
+  reader.getc
+  yield reader
+ensure
+  reader.close
+  writer.close
+end
+
+check("IO#wait_readable_buffered wait_readable(0) is true", true) { buffered_pipe { |io| io.wait_readable(0) } }
+check("IO#wait_readable_buffered wait_priority(0) is true", true) { buffered_pipe { |io| io.wait_priority(0) } }
+check("IO#wait_readable_buffered wait(:r, 0) is true", true) { buffered_pipe { |io| io.wait(:r, 0) } }
+check("IO#wait_readable_buffered wait(:read) is true", true) { buffered_pipe { |io| io.wait(:read) } }
+check("IO#wait_readable_buffered wait(IO::READABLE, 0) is READABLE", 1) { buffered_pipe { |io| io.wait(IO::READABLE, 0) } }
+check("IO#wait_readable_buffered wait(IO::READABLE | IO::WRITABLE, 0) is READABLE", 1) { buffered_pipe { |io| io.wait(IO::READABLE | IO::WRITABLE, 0) } }
+check("IO#wait_readable_buffered wait_readable takes any argument count", true) { buffered_pipe { |io| io.wait_readable(0, 1) } }
+check("IO#wait_readable_buffered wait_readable after the buffer is read waits again", nil) do
+  buffered_pipe { |io| io.read(2); io.wait_readable(0) }
+end
+check_raises("IO#wait_readable_buffered wait_readable on a closed IO", IOError, "closed stream") do
+  reader, writer = IO.pipe
+  reader.close
+  writer.close
+  reader.wait_readable(0)
+end
+
 check_finish

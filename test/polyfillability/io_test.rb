@@ -169,6 +169,25 @@ observe("IO#readpartial on a pipe returns what is there") do
   reader.close
   result
 end
+observe("IO#readpartial_after_buffered_reads returns what the buffer holds") do
+  reader, writer = IO.pipe
+  writer.write("abcdef")
+  result = [reader.getc, reader.readpartial(100)]
+  writer.write("gh")
+  result << reader.readpartial(100)
+  writer.close
+  reader.close
+  result
+end
+observe("IO#readpartial_after_buffered_reads takes no more than asked") do
+  reader, writer = IO.pipe
+  writer.write("abcdef\nxyz")
+  line = reader.gets
+  result = [line, reader.readpartial(2), reader.readpartial(100)]
+  writer.close
+  reader.close
+  result
+end
 
 observe("IO#external_encoding read") { File.open(LINES, "r") { |file| file.external_encoding.to_s } }
 observe("IO#external_encoding binary read") { File.open(LINES, "rb") { |file| file.external_encoding.to_s } }
@@ -218,6 +237,14 @@ observe("IO#stat of a pipe") do
 end
 observe("IO#stat of the standard input") { $stdin.stat.class }
 observe("IO#stat of a closed file") { file = File.open(LINES); file.close; file.stat }
+observe("IO#stat_of_an_unlinked_file answers from the descriptor") do
+  File.write(OUT, "hello")
+  file = File.open(OUT)
+  File.delete(OUT)
+  stat = file.stat
+  file.close
+  [stat.file?, stat.size, stat.nlink]
+end
 
 observe("IO#to_io") { File.open(LINES) { |file| file.to_io.equal?(file) } }
 observe("IO#to_io of a pipe") { reader, writer = IO.pipe; result = reader.to_io.equal?(reader); reader.close; writer.close; result }

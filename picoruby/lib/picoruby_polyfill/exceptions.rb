@@ -53,7 +53,13 @@ class IO
 end
 
 Errno.const_set(:EWOULDBLOCK, Errno::EAGAIN)
-Errno.const_set(:EHWPOISON, Errno::NOERROR) unless Errno.const_defined?(:EHWPOISON)
+unless Errno.const_defined?(:EHWPOISON)
+  if defined?(PosixNative::EHWPOISON)
+    Errno.const_set(:EHWPOISON, Class.new(SystemCallError)).const_set(:Errno, PosixNative::EHWPOISON)
+  else
+    Errno.const_set(:EHWPOISON, Errno::NOERROR)
+  end
+end
 Errno.const_set(:ELAST, Errno::ENOTCAPABLE) unless Errno::ENOTCAPABLE == Errno::NOERROR
 Errno.constants.each do |name|
   klass = Errno.const_get(name)

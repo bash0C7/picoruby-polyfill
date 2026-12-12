@@ -293,6 +293,22 @@ class Pathname
     File.ftype(@path)
   end
 
+  def stat
+    File.stat(@path)
+  end
+
+  def lstat
+    File.lstat(@path)
+  end
+
+  def mountpoint?
+    stat1 = lstat
+    stat2 = parent.lstat
+    stat1.dev != stat2.dev || stat1.ino == stat2.ino
+  rescue Errno::ENOENT
+    false
+  end
+
   def make_symlink(old)
     File.symlink(old, @path)
   end

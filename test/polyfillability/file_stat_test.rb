@@ -149,6 +149,44 @@ end
 observe("File::Stat#dup") { File.stat(at("file")).dup.size }
 observe("File::Stat#clone") { File.stat(at("file")).clone.size }
 
+observe("File::Stat#dev") { [File.stat("/").dev, File.stat(at("file")).dev == File.stat(DIR).dev] }
+observe("File::Stat#dev_major") { File.stat("/").dev_major }
+observe("File::Stat#dev_minor") { File.stat("/").dev_minor }
+observe("File::Stat#ino") do
+  file = File.stat(at("file")).ino
+  [File.stat("/").ino, File.stat(at("link")).ino == file, File.lstat(at("link")).ino == file, File.open(at("file")) { |f| f.stat.ino } == file]
+end
+observe("File::Stat#nlink") { [File.stat(at("file")).nlink, File.stat(at("sub")).nlink] }
+observe("File::Stat#rdev") { [File.stat("/dev/null").rdev, File.stat(at("file")).rdev] }
+observe("File::Stat#rdev_major") { File.stat("/dev/null").rdev_major }
+observe("File::Stat#rdev_minor") { File.stat("/dev/null").rdev_minor }
+observe("File::Stat#blksize") { File.stat(at("file")).blksize.class }
+observe("File::Stat#blocks") { [File.stat(at("empty")).blocks, File.stat(at("file")).blocks > 0] }
+observe("File::Stat#mode") { PLAIN.map { |entry| File.stat(at(entry)).mode.to_s(8) } }
+observe("File::Stat#uid") { [File.stat(at("file")).uid == Process.euid, File.stat("/").uid] }
+observe("File::Stat#gid") { [File.stat(at("file")).gid == File.stat(DIR).gid, File.stat("/").gid] }
+observe("File::Stat#inspect") do
+  stat = File.stat(at("file"))
+  birth = begin
+    ", birthtime=#{stat.birthtime.inspect}"
+  rescue NotImplementedError
+    ""
+  end
+  expected = "#<File::Stat dev=0x#{stat.dev.to_s(16)}, ino=#{stat.ino}, mode=0#{stat.mode.to_s(8)}, nlink=#{stat.nlink}, " \
+    "uid=#{stat.uid}, gid=#{stat.gid}, rdev=0x#{stat.rdev.to_s(16)}, size=#{stat.size}, blksize=#{stat.blksize}, " \
+    "blocks=#{stat.blocks}, atime=#{stat.atime.inspect}, mtime=#{stat.mtime.inspect}, ctime=#{stat.ctime.inspect}#{birth}>"
+  stat.inspect == expected
+end
+observe("File.lstat_of_a_symlink of a link") do
+  stat = File.lstat(at("link"))
+  target = File.stat(at("file"))
+  [stat.mode & 0o170000 == 0o120000, stat.mtime.to_i == target.mtime.to_i, stat.ino == target.ino, stat.nlink]
+end
+observe("File.lstat_of_a_symlink of a dangling link") do
+  stat = File.lstat(at("dangling"))
+  [stat.symlink?, stat.size, stat.mode & 0o170000 == 0o120000, stat.mtime.to_i > 1_000_000_500]
+end
+
 require "tmpdir"
 observe("Dir.tmpdir") { [Dir.tmpdir.class, File.directory?(Dir.tmpdir), File.writable?(Dir.tmpdir)] }
 observe("Dir.tmpdir with TMPDIR") do
