@@ -76,7 +76,9 @@ module YAML
   end
 
   def self.load(yaml, permitted_classes: [Symbol], permitted_symbols: [], aliases: false, filename: nil, fallback: nil, symbolize_names: false, freeze: false, strict_integer: false, parse_symbols: true)
-    document(yaml, fallback, symbolize_names, freeze)
+    with_scanner(permitted_classes, permitted_symbols, strict_integer, parse_symbols) do
+      document(yaml, fallback, symbolize_names, freeze)
+    end
   end
 
   def self.load_stream(yaml, filename: nil, fallback: [], **kwargs)
@@ -90,7 +92,9 @@ module YAML
   end
 
   def self.safe_load_stream(yaml, filename: nil, permitted_classes: [], aliases: false)
-    documents = stream(yaml).map { |text| document(text, nil, false, false) }
+    documents = with_scanner(permitted_classes, [], false, true) do
+      stream(yaml).map { |text| document(text, nil, false, false) }
+    end
     return documents unless block_given?
     documents.each { |doc| yield doc }
     nil
@@ -100,8 +104,10 @@ module YAML
     json(object) + "\n"
   end
 
-  def self.safe_load(yaml, permitted_classes: [], permitted_symbols: [], aliases: false, filename: nil, fallback: nil, symbolize_names: false, freeze: false)
-    document(yaml, fallback, symbolize_names, freeze)
+  def self.safe_load(yaml, permitted_classes: [], permitted_symbols: [], aliases: false, filename: nil, fallback: nil, symbolize_names: false, freeze: false, strict_integer: false)
+    with_scanner(permitted_classes, permitted_symbols, strict_integer, true) do
+      document(yaml, fallback, symbolize_names, freeze)
+    end
   end
 
   def self.unsafe_load(yaml, filename: nil, fallback: false, symbolize_names: false, freeze: false)
@@ -109,7 +115,7 @@ module YAML
   end
 
   def self.load_file(path, **options)
-    safe_load(File.read(path), **options)
+    load(File.read(path), **options)
   end
 
   def self.safe_load_file(path, **options)
@@ -409,6 +415,141 @@ module YAML
     end
   end
 
+  SCALAR_TIME = /^-?\d{4}-\d{1,2}-\d{1,2}(?:[Tt]|\s+)\d{1,2}:\d\d:\d\d(?:\.\d*)?(?:\s*(?:Z|[-+]\d{1,2}:?(?:\d\d)?))?$/
+  SCALAR_FLOAT = /^(?:[-+]?([0-9][0-9_,]*)?\.[0-9]*([eE][-+][0-9]+)?)$/
+  INTEGER_STRICT = /^(?:[-+]?0b[_]*[0-1][0-1_]*|[-+]?0[_]*[0-7][0-7_]*|[-+]?(0|[1-9][0-9_]*)|[-+]?0x[_]*[0-9a-fA-F][0-9a-fA-F_]*)$/
+  INTEGER_LEGACY = /^(?:[-+]?0b[_,]*[0-1][0-1_,]*|[-+]?0[_,]*[0-7][0-7_,]*|[-+]?(?:0|[1-9](?:[0-9]|,[0-9]|_[0-9])*)|[-+]?0x[_,]*[0-9a-fA-F][0-9a-fA-F_,]*)$/
+
+  class << self
+    alias __parse_value_builtin parse_value
+    alias __split_key_value_builtin split_key_value
+  end
+
+  def self.with_scanner(classes, symbols, strict_integer, parse_symbols)
+    saved = @scanner
+    @scanner = { classes: classes && classes.map(&:to_s), symbols: symbols.map(&:to_s), strict_integer: strict_integer, parse_symbols: parse_symbols }
+    yield
+  ensure
+    @scanner = saved
+  end
+
+  def self.scanner_option(name, default)
+    @scanner ? @scanner[name] : default
+  end
+
+  def self.scalar_class(name)
+    classes = scanner_option(:classes, nil)
+    raise DisallowedClass.new("load", name) if classes && !classes.include?(name)
+    require "date" if name == "Date"
+    Object.const_get(name)
+  end
+
+  def self.scalar_symbol(name)
+    symbols = scanner_option(:symbols, [])
+    raise DisallowedClass.new("load", "Symbol") unless symbols.empty? || symbols.include?(name)
+    scalar_class("Symbol")
+    name.to_sym
+  end
+
+  def self.parse_value(value, anchors = nil)
+    first = value.strip.getbyte(0)
+    return __parse_value_builtin(value, anchors) if first == 34 || first == 39 || first == 91 || first == 123 || ((first == 42 || first == 38) && anchors)
+    tokenize(strip_comment(value.strip))
+  end
+
+  def self.split_key_value(string)
+    return __split_key_value_builtin(string) if quoted?(string)
+    colon = string.index(": ")
+    colon ||= string.size - 1 if string.end_with?(":")
+    return __split_key_value_builtin(string) unless colon
+    [tokenize(string[0, colon].strip), string[colon + 1, string.size].strip]
+  end
+
+  def self.tokenize(string)
+    return nil if string.empty?
+    integer = scanner_option(:strict_integer, false) ? INTEGER_STRICT : INTEGER_LEGACY
+    if string.match?(%r{^[^\d.:-]?[[:alpha:]_\s!@#$%\^&*(){}<>|/\\~;=]+}) || string.include?("\n")
+      return string if string.length > 5
+      if string.match?(/^[^ytonf~]/i)
+        string
+      elsif string == "~" || string.match?(/^null$/i)
+        nil
+      elsif string.match?(/^(yes|true|on)$/i)
+        true
+      elsif string.match?(/^(no|false|off)$/i)
+        false
+      else
+        string
+      end
+    elsif string.match?(SCALAR_TIME)
+      begin
+        parse_time(string)
+      rescue ArgumentError
+        string
+      end
+    elsif string.match?(/^\d{4}-(?:1[012]|0\d|\d)-(?:[12]\d|3[01]|0\d|\d)$/)
+      date = scalar_class("Date")
+      begin
+        date.strptime(string, "%F", Date::GREGORIAN)
+      rescue ArgumentError
+        string
+      end
+    elsif string.match?(/^\+?\.inf$/i)
+      Float::INFINITY
+    elsif string.match?(/^-\.inf$/i)
+      -Float::INFINITY
+    elsif string.match?(/^\.nan$/i)
+      Float::NAN
+    elsif scanner_option(:parse_symbols, true) && string.match?(/^:./)
+      if (quoted = string.match(/^:(["'])(.*)\1/))
+        scalar_symbol(quoted[2].sub(/^:/, ""))
+      else
+        scalar_symbol(string.sub(/^:/, ""))
+      end
+    elsif string.match?(/^[-+]?[0-9][0-9_]*(:[0-5]?[0-9]){1,2}$/)
+      total = 0
+      string.split(":").each_with_index { |n, e| total += n.to_i * 60**(e - 2).abs }
+      total
+    elsif string.match?(/^[-+]?[0-9][0-9_]*(:[0-5]?[0-9]){1,2}\.[0-9_]*$/)
+      total = 0
+      string.split(":").each_with_index { |n, e| total += n.to_f * 60**(e - 2).abs }
+      total
+    elsif string.match?(SCALAR_FLOAT)
+      if string.match?(/\A[-+]?\.\Z/)
+        string
+      else
+        Float(string.delete(",_").gsub(/\.([Ee]|$)/, '\1'))
+      end
+    elsif string.match?(integer)
+      Integer(string.delete(",_"))
+    else
+      string
+    end
+  end
+
+  def self.parse_time(string)
+    klass = scalar_class("Time")
+    date, time = string.split(/[ tT]/, 2)
+    yy, m, dd = date.match(/^(-?\d{4})-(\d{1,2})-(\d{1,2})/).captures.map(&:to_i)
+    md = time.match(/(\d+:\d+:\d+)(?:\.(\d*))?\s*(Z|[-+]\d+(:\d\d)?)?/)
+    hh, mm, ss = md[1].split(":").map(&:to_i)
+    digits = md[2].to_s
+    us = digits.empty? ? 0 : Rational(digits.to_i, 10**digits.size) * 1_000_000
+    us = us.to_i if us.is_a?(Rational) && us.denominator == 1
+    time = klass.utc(yy, m, dd, hh, mm, ss, us)
+    return time if md[3] == "Z"
+    return klass.at(time.to_i, us) unless md[3]
+    tz = md[3].match(/^([+\-]?\d{1,2})\:?(\d{1,2})?$/)[1..-1].compact.map { |digit| Integer(digit, 10) }
+    offset = tz.first * 3600
+    if offset < 0
+      offset -= (tz[1] || 0) * 60
+    else
+      offset += (tz[1] || 0) * 60
+    end
+    klass.new(yy, m, dd, hh, mm, ss + Rational(us, 1_000_000), offset)
+  end
+
+  private_class_method :with_scanner, :scanner_option, :scalar_class, :scalar_symbol, :tokenize, :parse_time
   private_class_method :document, :symbolize, :freeze_tree, :stream, :top_value, :node_lines, :block_node, :block_scalar_header, :block_scalar, :block_scalar_breaks, :block_child, :block_seq, :block_map, :block_key?, :dash?, :marker?, :json
 end
 

@@ -615,4 +615,42 @@ DUMP_STYLE_CASES.each do |label, code, expected|
   check("Object#to_yaml of #{label}", expected) { code.call }
 end
 
+require "date"
+PLAIN_SCALARS = %w[yes Yes NO on Off y n null Null ~ 0x1F 017 0b101 1_000 +12 -12 012 08 1:30 -1:30 190:20:30 12:30 1e3 1_000.5 .5 1. +1.5 1:30.5 .inf -.inf +.Inf 2004-13-01 2004-02-30 0o17 1.2.3 :8080]
+PLAIN_VALUES = [true, true, false, true, false, "y", "n", nil, nil, nil, 31, 15, 5, 1000, 12, -12, 10, "08", 5400, -1800, 685230, 45000, "1e3", 1000.5, 0.5, 1.0, 1.5, 5430.0, Float::INFINITY, -Float::INFINITY, Float::INFINITY, "2004-13-01", "2004-02-30", "0o17", "1.2.3", :"8080"]
+check("Psych.unsafe_load resolves plain scalars as Psych's ScalarScanner does", PLAIN_VALUES) do
+  PLAIN_SCALARS.map { |text| Psych.unsafe_load("v: #{text}\n")["v"] }
+end
+check("Psych.unsafe_load of .nan", true) { Psych.unsafe_load("v: .nan\n")["v"].nan? }
+check("Psych.unsafe_load of dates", [Date.new(2004, 2, 1, Date::GREGORIAN), Date.new(2004, 2, 1, Date::GREGORIAN)]) do
+  [Psych.unsafe_load("v: 2004-02-01\n")["v"], Psych.unsafe_load("v: 2004-2-1\n")["v"]]
+end
+check("Psych.unsafe_load of times", [Time.utc(2001, 12, 15, 2, 59, 43, 100000), Time.new(2001, 12, 14, 21, 59, 43 + Rational(1, 10), -18000), Time.at(Time.utc(2001, 12, 14, 21, 59, 43).to_i)]) do
+  ["2001-12-15T02:59:43.1Z", "2001-12-14t21:59:43.10-05:00", "2001-12-14 21:59:43"].map { |text| Psych.unsafe_load("v: #{text}\n")["v"] }
+end
+check("Psych.unsafe_load of quoted symbols", [:sym, :"sym x"]) do
+  [Psych.unsafe_load("v: :\"sym\"\n")["v"], Psych.unsafe_load("v: :sym x\n")["v"]]
+end
+check("Psych.unsafe_load resolves plain keys", { 1 => "a", Date.new(2004, 2, 1, Date::GREGORIAN) => "b", true => "c", nil => "d", "2" => "e", k: "f" }) do
+  Psych.unsafe_load("1: a\n2004-02-01: b\ntrue: c\n~: d\n\"2\": e\n:k: f\n")
+end
+check_raises("Psych.load of a date without Date permitted", Psych::DisallowedClass, "Tried to load unspecified class: Date") { Psych.load("v: 2004-02-01\n") }
+check("Psych.load of a date with Date permitted", Date.new(2004, 2, 1, Date::GREGORIAN)) { Psych.load("v: 2004-02-01\n", permitted_classes: [Date])["v"] }
+check_raises("Psych.load of a time with only Date permitted", Psych::DisallowedClass, "Tried to load unspecified class: Time") { Psych.load("v: 2001-12-14 21:59:43\n", permitted_classes: [Date]) }
+check_raises("Psych.load of a symbol when Symbol is not permitted", Psych::DisallowedClass, "Tried to load unspecified class: Symbol") { Psych.load("v: :sym\n", permitted_classes: [Date]) }
+check_raises("Psych.safe_load of a symbol", Psych::DisallowedClass, "Tried to load unspecified class: Symbol") { Psych.safe_load("v: :sym\n") }
+check("Psych.safe_load of a symbol with Symbol permitted", :sym) { Psych.safe_load("v: :sym\n", permitted_classes: [Symbol])["v"] }
+check_raises("Psych.safe_load of a symbol with only permitted_symbols", Psych::DisallowedClass, "Tried to load unspecified class: Symbol") { Psych.safe_load("v: :sym\n", permitted_symbols: [:sym]) }
+check("Psych.load with strict_integer", [1000, "1,000"]) { [Psych.load("v: 1,000\n")["v"], Psych.load("v: 1,000\n", strict_integer: true)["v"]] }
+check("Psych.load with parse_symbols: false", ":sym") { Psych.load("v: :sym\n", parse_symbols: false)["v"] }
+check("Psych.load_file permits Symbol as Psych.load does", { "a" => :sym }) do
+  path = File.join(Dir.pwd, "yaml_load_file_probe.yml")
+  File.write(path, "a: :sym\n")
+  begin
+    Psych.load_file(path)
+  ensure
+    File.delete(path)
+  end
+end
+
 check_finish
