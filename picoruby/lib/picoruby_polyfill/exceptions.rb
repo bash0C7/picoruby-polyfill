@@ -55,7 +55,14 @@ end
 Errno.const_set(:EWOULDBLOCK, Errno::EAGAIN)
 unless Errno.const_defined?(:EHWPOISON)
   if defined?(PosixNative::EHWPOISON)
-    Errno.const_set(:EHWPOISON, Class.new(SystemCallError)).const_set(:Errno, PosixNative::EHWPOISON)
+    hwpoison = Class.new(SystemCallError) do
+      def initialize(message = nil)
+        text = PosixNative.strerror(PosixNative::EHWPOISON)
+        text = "#{text} - #{message}" if message
+        Exception.instance_method(:initialize).bind_call(self, text)
+      end
+    end
+    Errno.const_set(:EHWPOISON, hwpoison).const_set(:Errno, PosixNative::EHWPOISON)
   else
     Errno.const_set(:EHWPOISON, Errno::NOERROR)
   end

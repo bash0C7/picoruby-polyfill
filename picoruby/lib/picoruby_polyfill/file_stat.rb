@@ -43,7 +43,7 @@ module PicorubyPolyfillStat
   end
 
   def self.birthtime(values)
-    raise NotImplementedError, "birthtime() function is unimplemented on this machine" if values[16].nil?
+    raise NotImplementedError, defined?(PosixNative::STATX) ? "birthtime is unimplemented on this filesystem" : "birthtime() function is unimplemented on this machine" if values[16].nil?
     time(values, 16)
   end
 
